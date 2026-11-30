@@ -95,7 +95,7 @@ export function VendorApplyPage(): ReactElement {
               For Restaurants
             </p>
             <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-normal md:text-6xl">
-              Grow your restaurant with ChopDrop.
+              Grow your restaurant with Cophinus.
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-[var(--text-secondary)]">
               Prepare your business profile, menu readiness, and contact details

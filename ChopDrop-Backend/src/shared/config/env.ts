@@ -42,7 +42,7 @@ const envSchema = z
     SMTP_SECURE: booleanFromEnv,
     SMTP_USER: z.string().trim().min(1).optional(),
     SMTP_PASS: z.string().trim().min(1).optional(),
-    SMTP_FROM: z.string().trim().min(1).default("ChopDrop <no-reply@chopdrop.test>"),
+    SMTP_FROM: z.string().trim().min(1).default("Cophinus <no-reply@chopdrop.test>"),
     BOOTSTRAP_SUPER_ADMIN_EMAIL: z.string().trim().email().optional()
   })
   .superRefine((value, context) => {

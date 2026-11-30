@@ -1,53 +1,53 @@
 import type { ReactElement } from "react";
-import { Clock3, Heart, MapPin, ShieldCheck } from "lucide-react";
+import { Clock3, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { formatEta } from "../../lib/format";
-import { getFoodImage } from "../../lib/images";
+import { formatEta, formatXaf } from "../../lib/format";
 import { publicRoutes } from "../../routes/routes";
 import type { RestaurantSummary } from "../../types/discovery";
 import { FoodImage } from "../common/FoodImage";
-import { StatusBadge } from "../common/StatusBadge";
 
 export function RestaurantCard({ restaurant }: { restaurant: RestaurantSummary }): ReactElement {
+  const isOpen = restaurant.operationalStatus === "OPEN";
+
   return (
-    <article className="overflow-hidden rounded-chopdrop border border-[var(--gray-border)] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-chopdrop">
-      <Link to={publicRoutes.restaurantDetail.replace(":slug", restaurant.slug)} className="block">
-        <div className="relative h-32 overflow-hidden bg-[var(--green-light)]">
+    <article className="group">
+      <Link
+        to={publicRoutes.restaurantDetail.replace(":slug", restaurant.slug)}
+        className="block overflow-hidden rounded-card bg-white shadow-lift ring-1 ring-line transition-[transform,box-shadow] duration-500 ease-out-expo hover:-translate-y-1 hover:shadow-float"
+      >
+        <div className="relative aspect-[16/10] overflow-hidden bg-leaf-100">
           <FoodImage
-            src={getFoodImage(restaurant.heroImageUrl)}
-            alt={`${restaurant.name} food`}
-            className="h-full w-full object-cover"
+            src={restaurant.heroImageUrl}
+            alt=""
+            className={`h-full w-full object-cover transition-transform duration-700 ease-out-expo group-hover:scale-105 ${
+              isOpen ? "" : "grayscale-[60%]"
+            }`}
           />
-          <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur">
-            <Heart aria-hidden="true" size={17} />
+          <span
+            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+              isOpen ? "bg-white text-forest-800" : "bg-ink-900/80 text-leaf-50"
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${isOpen ? "animate-pulse bg-leaf-500" : "bg-ink-400"}`} aria-hidden="true" />
+            {isOpen ? "Open now" : "Closed"}
           </span>
         </div>
         <div className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="min-h-10 text-base font-extrabold leading-5 tracking-normal text-[var(--dark)]">
-              {restaurant.name}
-            </h3>
-            <StatusBadge status={restaurant.operationalStatus} />
-          </div>
-          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
-            <MapPin aria-hidden="true" size={13} />
-            {restaurant.area}, {restaurant.city}
-          </p>
-          <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
-            <Clock3 aria-hidden="true" size={13} />
-            {formatEta(restaurant.estimatedMinMinutes, restaurant.estimatedMaxMinutes)}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {restaurant.cuisineType ? (
-              <span className="rounded-full bg-[var(--gray-light)] px-3 py-1 text-xs font-bold text-[var(--text-secondary)]">
-                {restaurant.cuisineType}
-              </span>
-            ) : null}
-            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--green-light)] px-3 py-1 text-xs font-bold text-[var(--green-primary)]">
-              <ShieldCheck aria-hidden="true" size={12} />
-              Verified
+          <h3 className="text-xl font-bold leading-tight text-ink-900">{restaurant.name}</h3>
+          <p className="mt-1 text-sm text-ink-600">{restaurant.cuisineType ?? "Local kitchen"}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-600">
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={14} className="text-basket-500" aria-hidden="true" />
+              {restaurant.area}
             </span>
+            <span className="inline-flex items-center gap-1">
+              <Clock3 size={14} className="text-basket-500" aria-hidden="true" />
+              {formatEta(restaurant.estimatedMinMinutes, restaurant.estimatedMaxMinutes)}
+            </span>
+            {restaurant.startingPriceXaf ? (
+              <span className="ml-auto font-semibold text-ink-900">from {formatXaf(restaurant.startingPriceXaf)}</span>
+            ) : null}
           </div>
         </div>
       </Link>

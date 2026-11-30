@@ -130,7 +130,7 @@ export function CheckoutPage(): ReactElement {
     return (
       <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <EmptyState title="Login required for checkout" message="Create an account or log in to place your ChopDrop order." icon={UserRound} />
+          <EmptyState title="Login required for checkout" message="Create an account or log in to place your Cophinus order." icon={UserRound} />
           <Link
             to={`${publicRoutes.auth}?redirectTo=${encodeURIComponent(publicRoutes.checkout)}`}
             className="mx-auto mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
@@ -214,7 +214,7 @@ export function CheckoutPage(): ReactElement {
           </p>
           <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">Confirm your order</h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-            Prices and availability are confirmed again by ChopDrop before your order is placed.
+            Prices and availability are confirmed again by Cophinus before your order is placed.
           </p>
         </div>
       </section>

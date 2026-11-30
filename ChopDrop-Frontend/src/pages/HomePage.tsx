@@ -1,71 +1,45 @@
 import type { ReactElement } from "react";
 import { useEffect, useMemo, useState } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Bike,
-  Clock3,
-  PackageCheck,
-  ShieldCheck,
-} from "lucide-react";
+import { motion } from "framer-motion";
+import { Banknote, MapPin, ShieldCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { ToghuBand } from "../components/brand/ToghuBand";
 import { EmptyState } from "../components/common/EmptyState";
-import { FoodImage } from "../components/common/FoodImage";
-import { LoadingPanel } from "../components/common/LoadingPanel";
-import { SectionHeading } from "../components/common/SectionHeading";
 import { CategoryTile } from "../components/discovery/CategoryTile";
-import {
-  LocationSearchPanel,
-  type LocationSearchValues,
-} from "../components/discovery/LocationSearchPanel";
+import { LocationSearchPanel, type LocationSearchValues } from "../components/discovery/LocationSearchPanel";
 import { MealCard } from "../components/discovery/MealCard";
 import { RestaurantCard } from "../components/discovery/RestaurantCard";
+import { HeroStage } from "../components/home/HeroStage";
 import { HowItWorks } from "../components/home/HowItWorks";
-import { TrackingPreview } from "../components/home/TrackingPreview";
-import { TrustSection } from "../components/home/TrustSection";
-import { VendorCta } from "../components/home/VendorCta";
+import { VendorScene } from "../components/home/VendorScene";
 import { PublicPageLayout } from "../components/layout/PublicPageLayout";
-import {
-  fetchCategories,
-  fetchFeaturedMeals,
-  fetchLocations,
-  fetchRestaurants,
-} from "../lib/api/discovery";
+import { easeOutExpo, Marquee, Reveal, Stagger, StaggerItem } from "../components/motion/primitives";
+import { ButtonLink } from "../components/ui/Button";
+import { Skeleton } from "../components/ui/primitives";
+import { fetchCategories, fetchFeaturedMeals, fetchLocations, fetchRestaurants } from "../lib/api/discovery";
 import { buildRestaurantsUrl } from "../lib/discovery-urls";
-import { formatEta, formatXaf } from "../lib/format";
-import cophinusBagLogo from "../assets/images/Cophinus Fresh Local Grocery Tote.png";
-import { localHeroImage } from "../lib/images";
 import { defaultLocations } from "../lib/locations";
 import { publicRoutes } from "../routes/routes";
-import type {
-  DiscoveryCategory,
-  LocationOption,
-  MenuItemSummary,
-  RestaurantSummary,
-} from "../types/discovery";
+import type { DiscoveryCategory, LocationOption, MenuItemSummary, RestaurantSummary } from "../types/discovery";
 
 type HomeLoadState = "loading" | "ready" | "error";
 
-const benefitChips = [
-  { icon: BadgeCheck, label: "Local Restaurants" },
-  { icon: ShieldCheck, label: "Authentic Meals" },
-  { icon: PackageCheck, label: "Fast Ordering" },
-] satisfies Array<{
-  icon: LucideIcon;
-  label: string;
-}>;
+const DEFAULT_CITY = "Douala";
+const DEFAULT_AREA = "Bonamoussadi";
 
-const fallbackCities = defaultLocations.map((location) => location.city);
+const reassurances = [
+  { icon: Banknote, text: "Pay cash on arrival" },
+  { icon: ShieldCheck, text: "Every kitchen reviewed" },
+  { icon: MapPin, text: "Delivery or pickup" },
+] as const;
 
 export function HomePage(): ReactElement {
   const navigate = useNavigate();
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
   const [featuredMeals, setFeaturedMeals] = useState<MenuItemSummary[]>([]);
   const [categories, setCategories] = useState<DiscoveryCategory[]>([]);
-  const [locations, setLocations] =
-    useState<LocationOption[]>(defaultLocations);
+  const [locations, setLocations] = useState<LocationOption[]>(defaultLocations);
   const [loadState, setLoadState] = useState<HomeLoadState>("loading");
 
   useEffect(() => {
@@ -73,54 +47,35 @@ export function HomePage(): ReactElement {
 
     async function loadHomeData(): Promise<void> {
       try {
-        const [locationData, restaurantData, mealData, categoryData] =
-          await Promise.all([
-            fetchLocations(),
-            fetchRestaurants({
-              city: "Douala",
-              area: "Bonamoussadi",
-              limit: 6,
-            }),
-            fetchFeaturedMeals(8),
-            fetchCategories(8),
-          ]);
-
-        if (!isMounted) {
-          return;
-        }
-
+        const [locationData, restaurantData, mealData, categoryData] = await Promise.all([
+          fetchLocations(),
+          fetchRestaurants({ city: DEFAULT_CITY, limit: 6 }),
+          fetchFeaturedMeals(10),
+          fetchCategories(10),
+        ]);
+        if (!isMounted) return;
         setLocations(locationData.length > 0 ? locationData : defaultLocations);
         setRestaurants(restaurantData);
         setFeaturedMeals(mealData);
         setCategories(categoryData);
         setLoadState("ready");
       } catch {
-        if (isMounted) {
-          setLoadState("error");
-        }
+        if (isMounted) setLoadState("error");
       }
     }
 
     void loadHomeData();
-
     return () => {
       isMounted = false;
     };
   }, []);
 
-  const defaultLocationValues = useMemo(
-    () => getDefaultLocationValues(locations),
-    [locations],
+  const defaultLocationValues = useMemo(() => getDefaultLocationValues(locations), [locations]);
+  // Lead the hero with main dishes; drinks make a weak first impression.
+  const heroMeals = useMemo(
+    () => [...featuredMeals].sort((a, b) => Number(a.categoryName === "Drinks") - Number(b.categoryName === "Drinks")),
+    [featuredMeals],
   );
-  const heroRestaurant = restaurants[0];
-  const heroMeal = featuredMeals[0];
-  const secondHeroMeal = featuredMeals[1];
-  const heroTotal =
-    (heroMeal?.priceXaf ?? 2500) + (secondHeroMeal?.priceXaf ?? 2000);
-  const popularCities =
-    locations.length > 0
-      ? locations.map((location) => location.city).slice(0, 8)
-      : fallbackCities;
 
   function handleLocationSearch(values: LocationSearchValues): void {
     void navigate(buildRestaurantsUrl(values));
@@ -128,290 +83,185 @@ export function HomePage(): ReactElement {
 
   return (
     <PublicPageLayout>
-      <section className="overflow-hidden bg-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-6 pt-10 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:px-8 lg:pb-8 lg:pt-12">
+      {/* Scene 1 — the basket. Pulled up under the transparent header. */}
+      <section className="relative -mt-[var(--header-height)] overflow-hidden pt-[var(--header-height)]">
+        <div
+          className="pointer-events-none absolute -right-40 -top-40 h-[620px] w-[620px] rounded-full bg-leaf-100"
+          aria-hidden="true"
+        />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-16 pt-10 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:pb-24 lg:pt-16">
           <div className="min-w-0">
-            <h1 className="mt-5 max-w-2xl text-4xl font-extrabold leading-tight tracking-normal text-[var(--dark)] sm:text-5xl lg:text-6xl">
-              Your favourite Cameroonian food,{" "}
-              <span className="text-[var(--green-primary)]">closer</span> than
-              ever.
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-[var(--text-secondary)]">
-              Discover trusted local restaurants, order authentic meals, and
-              choose delivery or pickup across approved Cameroon cities.
-            </p>
-
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link
-                to={publicRoutes.restaurants}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-6 text-sm font-extrabold text-white hover:bg-[var(--green-dark)]"
-              >
-                Explore Restaurants
-                <ArrowRight aria-hidden="true" size={18} />
-              </Link>
-              <Link
-                to={publicRoutes.vendorApply}
-                className="inline-flex h-12 items-center justify-center rounded-chopdrop border border-[var(--green-primary)] bg-white px-6 text-sm font-extrabold text-[var(--green-primary)] hover:bg-[var(--green-light)]"
-              >
-                Become a Vendor
-              </Link>
-            </div>
-
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              {benefitChips.map((chip) => {
-                const Icon = chip.icon;
-
-                return (
-                  <span
-                    key={chip.label}
-                    className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--dark)]"
+            <h1 className="text-display-xl font-extrabold text-forest-900">
+              {["The whole market,", "in one basket."].map((line, index) => (
+                <span key={line} className="block overflow-hidden pb-[0.08em]">
+                  <motion.span
+                    className="block"
+                    initial={{ y: "105%" }}
+                    animate={{ y: 0 }}
+                    transition={{ duration: 0.9, ease: easeOutExpo, delay: 0.1 + index * 0.12 }}
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--green-light)] text-[var(--green-primary)]">
-                      <Icon aria-hidden="true" size={18} />
-                    </span>
-                    {chip.label}
-                  </span>
-                );
-              })}
-            </div>
+                    {line}
+                  </motion.span>
+                </span>
+              ))}
+            </h1>
+            <motion.p
+              className="mt-6 max-w-lg text-lg leading-8 text-ink-600"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: easeOutExpo, delay: 0.4 }}
+            >
+              Order ndolé, soya, achu and more from local kitchens in your neighbourhood, then pay cash when it reaches you.
+            </motion.p>
+            <motion.div
+              className="mt-8"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: easeOutExpo, delay: 0.55 }}
+            >
+              <LocationSearchPanel locations={locations} initialValues={defaultLocationValues} onSubmit={handleLocationSearch} />
+            </motion.div>
+            <motion.ul
+              className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-ink-600"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.8, duration: 0.6 }}
+            >
+              {reassurances.map((item) => (
+                <li key={item.text} className="flex items-center gap-2">
+                  <item.icon size={17} className="text-basket-500" aria-hidden="true" />
+                  {item.text}
+                </li>
+              ))}
+            </motion.ul>
           </div>
 
-          <div className="relative min-h-[500px] min-w-0 overflow-hidden rounded-[28px] bg-[#082f1a] shadow-chopdrop sm:min-h-[430px]">
-            <FoodImage
-              src={localHeroImage}
-              alt="Cameroonian food platter"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#082f1a]/20 via-transparent to-[#082f1a]/35" />
-
-            <img
-              src={cophinusBagLogo}
-              alt="Cophinus tote bag logo mockup"
-              className="absolute bottom-5 right-5 z-10 w-[58%] max-w-[420px] rotate-[-6deg] drop-shadow-[0_24px_35px_rgba(0,0,0,0.22)] sm:bottom-8 sm:right-8"
-            />
-
-            {heroRestaurant ? (
-              <Link
-                to={publicRoutes.restaurantDetail.replace(
-                  ":slug",
-                  heroRestaurant.slug,
-                )}
-                className="absolute left-4 right-4 top-6 rounded-chopdrop border border-white/60 bg-white/95 p-3 shadow-chopdrop backdrop-blur sm:left-5 sm:right-auto sm:w-56"
-              >
-                <div className="flex items-center gap-3">
-                  <FoodImage
-                    src={heroRestaurant.heroImageUrl}
-                    alt={`${heroRestaurant.name} preview`}
-                    className="h-12 w-12 rounded-chopdrop object-cover"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-extrabold">
-                      {heroRestaurant.name}
-                    </span>
-                    <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
-                      <Clock3 aria-hidden="true" size={12} />
-                      {formatEta(
-                        heroRestaurant.estimatedMinMinutes,
-                        heroRestaurant.estimatedMaxMinutes,
-                      )}
-                    </span>
-                  </span>
-                </div>
-              </Link>
-            ) : null}
-
-            <div className="absolute left-4 right-4 top-32 rounded-chopdrop border border-white/70 bg-white/95 p-4 shadow-chopdrop backdrop-blur sm:left-6 sm:right-auto sm:top-36 sm:w-52">
-              <p className="text-sm font-extrabold">Your Order</p>
-              <div className="mt-3 grid gap-2 text-xs font-bold text-[var(--text-secondary)]">
-                <span className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {heroMeal?.name ?? "Ndole with Plantain"}
-                  </span>
-                  <span>x1</span>
-                </span>
-                <span className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {secondHeroMeal?.name ?? "Achu with Stew"}
-                  </span>
-                  <span>x1</span>
-                </span>
-              </div>
-              <div className="mt-4 flex justify-between border-t border-[var(--gray-border)] pt-3 text-sm font-extrabold">
-                <span>Total</span>
-                <span>{formatXaf(heroTotal)}</span>
-              </div>
-            </div>
-
-            <div className="absolute bottom-24 left-4 right-4 rounded-chopdrop border border-white/70 bg-white/95 p-4 shadow-chopdrop backdrop-blur sm:bottom-12 sm:left-36 sm:right-auto sm:w-56">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--gold-light)] text-[var(--gold-secondary)]">
-                  <Bike aria-hidden="true" size={21} />
-                </span>
-                <span>
-                  <span className="block text-sm font-extrabold">
-                    Delivery Status
-                  </span>
-                  <span className="mt-1 block text-xs font-semibold text-[var(--text-secondary)]">
-                    Preparing your order
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            {heroMeal ? (
-              <Link
-                to={publicRoutes.foodDetail.replace(":id", heroMeal.id)}
-                className="absolute bottom-4 left-4 right-4 rounded-chopdrop border border-white/70 bg-white/95 p-3 shadow-chopdrop backdrop-blur sm:bottom-16 sm:left-auto sm:right-6 sm:w-48"
-              >
-                <div className="flex items-center gap-3">
-                  <FoodImage
-                    src={heroMeal.imageUrl}
-                    alt={heroMeal.name}
-                    className="h-12 w-12 rounded-chopdrop object-cover"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-extrabold">
-                      {heroMeal.name}
-                    </span>
-                    <span className="mt-1 block text-xs font-extrabold text-[var(--green-primary)]">
-                      {formatXaf(heroMeal.priceXaf)}
-                    </span>
-                  </span>
-                </div>
-              </Link>
-            ) : null}
-          </div>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 1, ease: easeOutExpo, delay: 0.2 }}
+          >
+            {loadState === "loading" ? (
+              <Skeleton className="mx-auto aspect-square w-full max-w-[560px] rounded-full" />
+            ) : (
+              <HeroStage meals={heroMeals} />
+            )}
+          </motion.div>
         </div>
+      </section>
 
-        <div className="mx-auto max-w-7xl px-4 pb-7 sm:px-6 lg:px-8">
-          <LocationSearchPanel
-            locations={locations}
-            initialValues={defaultLocationValues}
-            onSubmit={handleLocationSearch}
+      <ToghuBand />
+
+      {/* Scene 2 — cities, as a slow ticker of big outlined names. */}
+      <section aria-label="Cities we serve" className="border-b border-line bg-white py-6">
+        <Marquee seconds={45}>
+          {locations.map((location) => (
+            <Link
+              key={location.city}
+              to={buildRestaurantsUrl({ city: location.city })}
+              className="group mx-6 flex items-center gap-6 font-display text-4xl font-extrabold text-transparent transition-colors [-webkit-text-stroke:1.5px_var(--forest-800)] hover:text-forest-800 sm:text-5xl"
+            >
+              {location.city}
+              <span className="h-3 w-3 rotate-45 bg-basket-500" aria-hidden="true" />
+            </Link>
+          ))}
+        </Marquee>
+      </section>
+
+      {loadState === "error" ? (
+        <div className="mx-auto max-w-3xl px-4 py-16">
+          <EmptyState
+            title="We couldn't reach the kitchen"
+            message="The marketplace isn't responding right now. Check your connection, then reload the page."
           />
-          <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-semibold text-[var(--text-secondary)]">
-            <span>Popular cities:</span>
-            {popularCities.map((city) => (
-              <Link
-                key={city}
-                to={buildRestaurantsUrl({ city })}
-                className="hover:text-[var(--green-primary)]"
-              >
-                {city}
-              </Link>
-            ))}
+        </div>
+      ) : null}
+
+      {/* Scene 3 — cravings, served on plates. */}
+      <section className="py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <h2 className="text-display-md font-bold text-ink-900">What are you hungry for?</h2>
+          </Reveal>
+        </div>
+        <Stagger className="rail mx-auto mt-8 flex max-w-7xl gap-6 overflow-x-auto px-4 pb-4 sm:px-6 lg:px-8">
+          {loadState === "loading"
+            ? Array.from({ length: 7 }, (_, index) => <Skeleton key={index} className="aspect-square w-32 shrink-0 rounded-full sm:w-36" />)
+            : categories.map((category) => (
+                <StaggerItem key={category.slug}>
+                  <CategoryTile category={category} />
+                </StaggerItem>
+              ))}
+        </Stagger>
+      </section>
+
+      {/* Scene 4 — dishes. */}
+      <section className="pb-16 sm:pb-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <Reveal>
+              <h2 className="text-display-md font-bold text-ink-900">Cooking today</h2>
+              <p className="mt-2 text-ink-600">Popular dishes from kitchens across Cameroon.</p>
+            </Reveal>
+            <ButtonLink to={publicRoutes.restaurants} variant="outline" size="sm">
+              Browse all kitchens
+            </ButtonLink>
           </div>
+          <Stagger className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {loadState === "loading"
+              ? Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="aspect-[4/3] rounded-card" />)
+              : featuredMeals.slice(0, 8).map((meal) => (
+                  <StaggerItem key={meal.id}>
+                    <MealCard meal={meal} />
+                  </StaggerItem>
+                ))}
+          </Stagger>
         </div>
       </section>
 
-      <section className="bg-white pb-10">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:px-8">
-          {loadState === "error" ? (
-            <EmptyState
-              title="Marketplace data is unavailable"
-              message="Start the backend API and seeded PostgreSQL database, then refresh this page."
-            />
-          ) : null}
-
-          <section>
-            <SectionHeading
-              title="Popular Restaurants"
-              action={
-                <Link
-                  to={publicRoutes.restaurants}
-                  className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--green-primary)]"
-                >
-                  View all restaurants
-                  <ArrowRight aria-hidden="true" size={17} />
-                </Link>
-              }
-            />
-            {loadState === "loading" ? (
-              <LoadingPanel label="Loading restaurants" />
-            ) : restaurants.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                {restaurants.map((restaurant) => (
-                  <RestaurantCard key={restaurant.id} restaurant={restaurant} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No restaurants found"
-                message="Try another Cameroon city or area."
-              />
-            )}
-          </section>
-
-          <section>
-            <SectionHeading title="What are you craving?" />
-            {loadState === "loading" ? (
-              <LoadingPanel label="Loading categories" />
-            ) : categories.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-8">
-                {categories.map((category) => (
-                  <CategoryTile key={category.slug} category={category} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No categories found"
-                message="Approved menu categories will appear here."
-              />
-            )}
-          </section>
-
-          <section>
-            <SectionHeading
-              title="Featured Meals"
-              action={
-                <Link
-                  to={publicRoutes.restaurants}
-                  className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--green-primary)]"
-                >
-                  View all meals
-                  <ArrowRight aria-hidden="true" size={17} />
-                </Link>
-              }
-            />
-            {loadState === "loading" ? (
-              <LoadingPanel label="Loading meals" />
-            ) : featuredMeals.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-                {featuredMeals.slice(0, 5).map((meal) => (
-                  <MealCard key={meal.id} meal={meal} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No meals found"
-                message="Available meals from approved restaurants will appear here."
-              />
-            )}
-          </section>
-
-          <HowItWorks />
-          <TrackingPreview />
-          <VendorCta />
-          <TrustSection />
+      {/* Scene 5 — kitchens near the default area. */}
+      <section className="bg-white py-16 sm:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <Reveal>
+              <h2 className="text-display-md font-bold text-ink-900">Kitchens in {DEFAULT_CITY}</h2>
+              <p className="mt-2 text-ink-600">Open now and ready for your order.</p>
+            </Reveal>
+            <ButtonLink to={buildRestaurantsUrl({ city: DEFAULT_CITY })} variant="outline" size="sm">
+              See all in {DEFAULT_CITY}
+            </ButtonLink>
+          </div>
+          {loadState === "ready" && restaurants.length === 0 ? (
+            <div className="mt-10">
+              <EmptyState title={`No kitchens in ${DEFAULT_CITY} yet`} message="Try another city from the list above." />
+            </div>
+          ) : (
+            <Stagger className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {loadState === "loading"
+                ? Array.from({ length: 3 }, (_, index) => <Skeleton key={index} className="aspect-[16/13] rounded-card" />)
+                : fillRows(restaurants, 3).map((restaurant) => (
+                    <StaggerItem key={restaurant.id}>
+                      <RestaurantCard restaurant={restaurant} />
+                    </StaggerItem>
+                  ))}
+            </Stagger>
+          )}
         </div>
       </section>
+
+      <HowItWorks />
+      <VendorScene />
     </PublicPageLayout>
   );
 }
 
-function getDefaultLocationValues(
-  locations: LocationOption[],
-): LocationSearchValues {
-  const doualaLocation =
-    locations.find((location) => location.city === "Douala") ?? locations[0];
-  const area =
-    doualaLocation?.areas.find((item) => item === "Bonamoussadi") ??
-    doualaLocation?.areas[0] ??
-    "Bonamoussadi";
+function getDefaultLocationValues(locations: LocationOption[]): LocationSearchValues {
+  const city = locations.find((location) => location.city === DEFAULT_CITY) ?? locations[0];
+  const area = city?.areas.find((item) => item === DEFAULT_AREA) ?? city?.areas[0] ?? DEFAULT_AREA;
+  return { city: city?.city ?? DEFAULT_CITY, area, search: "" };
+}
 
-  return {
-    city: doualaLocation?.city ?? "Douala",
-    area,
-    search: "",
-  };
+/** Trim to whole rows so a 3-column grid never ends with a lonely card. */
+function fillRows<T>(items: T[], columns: number): T[] {
+  return items.length <= columns ? items : items.slice(0, items.length - (items.length % columns));
 }

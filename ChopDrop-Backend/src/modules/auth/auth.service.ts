@@ -777,7 +777,7 @@ async function ensureEmailAvailableForCustomerRegistration(
   throw new AppError(
     409,
     "EMAIL_ALREADY_IN_USE",
-    "This email is already used by another ChopDrop account.",
+    "This email is already used by another Cophinus account.",
   );
 }
 

@@ -1,5 +1,9 @@
 import type { ReactElement } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+
+import { CartDrawer } from "../components/cart/CartDrawer";
+import { CartUiProvider } from "../lib/cart/CartUiContext";
 
 import { AboutPage } from "../pages/AboutPage";
 import { AddressesPage } from "../pages/AddressesPage";
@@ -22,6 +26,32 @@ import { customerRoutes, publicRoutes } from "./routes";
 export function AppRouter(): ReactElement {
   return (
     <BrowserRouter>
+      <CartUiProvider>
+        <ScrollToTop />
+        <AppRoutes />
+        <CartDrawer />
+      </CartUiProvider>
+    </BrowserRouter>
+  );
+}
+
+/** New page = new scene: start at the top unless the URL targets an anchor. */
+function ScrollToTop(): null {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    window.scrollTo({ top: 0 });
+  }, [pathname, hash]);
+
+  return null;
+}
+
+function AppRoutes(): ReactElement {
+  return (
       <Routes>
         <Route path={publicRoutes.home} element={<HomePage />} />
         <Route path={publicRoutes.restaurants} element={<RestaurantsPage />} />
@@ -84,6 +114,5 @@ export function AppRouter(): ReactElement {
         />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </BrowserRouter>
   );
 }

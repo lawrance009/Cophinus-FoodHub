@@ -33,18 +33,18 @@ export function buildOtpEmailTemplate(
   const subject = isVendorApplication
     ? "Verify your vendor application email"
     : isRegistration
-      ? "Verify your ChopDrop account"
-      : "Your ChopDrop login code";
+      ? "Verify your Cophinus account"
+      : "Your Cophinus login code";
   const title = isVendorApplication
     ? "Verify your vendor application email"
     : isRegistration
-      ? "Verify your ChopDrop account"
-      : "Log in to ChopDrop";
+      ? "Verify your Cophinus account"
+      : "Log in to Cophinus";
   const intro = isVendorApplication
     ? "Use this code to confirm you control the email address on your vendor application. This does not approve the application or sign you in."
     : isRegistration
-      ? "Welcome to ChopDrop. Use this code to finish creating your customer account."
-      : "Use this code to log in to your ChopDrop customer account.";
+      ? "Welcome to Cophinus. Use this code to finish creating your customer account."
+      : "Use this code to log in to your Cophinus customer account.";
   const actionLabel = isVendorApplication
     ? "Verify your application email"
     : isRegistration
@@ -71,7 +71,7 @@ export function buildOtpEmailTemplate(
         <p style="margin:0 0 22px;font-size:15px;line-height:1.7;color:#4b5563;">
           ${escapeHtml(intro)}
         </p>
-        <div style="display:inline-block;background:#fff5d6;color:#0f6b2f;font-size:34px;font-weight:800;letter-spacing:5px;padding:16px 20px;border-radius:10px;border:1px solid #f1cf75;">
+        <div style="display:inline-block;background:#fff5d6;color:#0f4d2a;font-size:34px;font-weight:800;letter-spacing:5px;padding:16px 20px;border-radius:10px;border:1px solid #f1cf75;">
           ${escapedOtp}
         </div>
         <p style="margin:22px 0 0;font-size:14px;line-height:1.7;color:#4b5563;">
@@ -91,20 +91,20 @@ export function buildWelcomeCustomerEmailTemplate(
   const firstName = input.firstName;
 
   return {
-    subject: "Welcome to ChopDrop",
+    subject: "Welcome to Cophinus",
     text: [
-      `Welcome to ChopDrop, ${input.firstName}.`,
+      `Welcome to Cophinus, ${input.firstName}.`,
       "",
-      "Your customer account is ready. You can now save delivery addresses, place orders, and track your ChopDrop meals.",
+      "Your customer account is ready. You can now save delivery addresses, place orders, and track your Cophinus meals.",
       "",
       "Good food is closer than you think.",
     ].join("\n"),
     html: buildEmailLayout({
       title: `Welcome, ${firstName}`,
-      preheader: "Your ChopDrop customer account is ready.",
+      preheader: "Your Cophinus customer account is ready.",
       bodyHtml: `
         <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#4b5563;">
-          Your customer account is ready. You can now save delivery addresses, place orders, and track your ChopDrop meals.
+          Your customer account is ready. You can now save delivery addresses, place orders, and track your Cophinus meals.
         </p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0;border-collapse:collapse;">
           <tr>
@@ -133,10 +133,10 @@ function buildEmailLayout(input: EmailLayoutInput): string {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f7f2;padding:32px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dfe7dd;box-shadow:0 16px 40px rgba(15,107,47,0.08);">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dfe7dd;box-shadow:0 16px 40px rgba(15,77,42,0.10);">
             <tr>
-              <td style="background:#0f6b2f;color:#ffffff;padding:24px 28px;">
-                <div style="font-size:22px;font-weight:800;line-height:1;">ChopDrop</div>
+              <td style="background:#0f4d2a;color:#ffffff;padding:24px 28px;">
+                <div style="font-size:22px;font-weight:800;line-height:1;">Cophinus</div>
                 <div style="margin-top:8px;font-size:13px;font-weight:700;color:#d9f2df;">Cameroon's food marketplace</div>
               </td>
             </tr>
@@ -151,7 +151,7 @@ function buildEmailLayout(input: EmailLayoutInput): string {
             <tr>
               <td style="padding:20px 28px;background:#fbfcfa;border-top:1px solid #eef3ec;">
                 <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">
-                  This is an automated ChopDrop message from NexSolveX. Please do not reply to this email.
+                  This is an automated Cophinus message from NexSolveX. Please do not reply to this email.
                 </p>
               </td>
             </tr>

@@ -112,7 +112,7 @@ export function FoodDetailPage(): ReactElement {
               </p>
               <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">{food.name}</h1>
               <p className="mt-4 text-base leading-7 text-[var(--text-secondary)]">
-                {food.description ?? "Cameroonian meal from an approved ChopDrop restaurant."}
+                {food.description ?? "Cameroonian meal from an approved Cophinus restaurant."}
               </p>
 
               <div className="mt-5 flex flex-wrap gap-3">

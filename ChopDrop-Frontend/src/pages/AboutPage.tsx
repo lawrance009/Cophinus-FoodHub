@@ -47,7 +47,7 @@ export function AboutPage(): ReactElement {
             Built by NexSolveX Team
           </p>
           <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-normal md:text-6xl">
-            ChopDrop connects local food with everyday ordering.
+            Cophinus connects local food with everyday ordering.
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-[var(--text-secondary)]">
             The marketplace focuses on trusted restaurant discovery, clear menus, single-restaurant carts, and managed

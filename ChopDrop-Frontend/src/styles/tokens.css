@@ -1,18 +1,81 @@
+/*
+ * Cophinus design tokens.
+ *
+ * Palette is lifted from the client's logo: the forest-green "C" swoosh, the
+ * woven basket, the pepper, the tomato, and the leaf greens. The page surface is
+ * a pale plantain-leaf tint rather than white or cream, so food photography
+ * (warm) always sits on a cool, fresh ground.
+ *
+ * Layer 1 = primitives (raw colours). Layer 2 = semantic roles used by
+ * components. Components should only ever reference layer 2.
+ */
 :root {
-  --green-primary: #1b5e20;
-  --green-dark: #0b3d1e;
-  --green-secondary: #2e7d32;
-  --green-accent: #4caf50;
-  --green-light: #e8f5e9;
-  --gold-primary: #f9a825;
-  --gold-secondary: #f57f17;
-  --gold-light: #fff8e1;
+  /* ---- Layer 1: primitives ---- */
+  --forest-950: #082b17;
+  --forest-900: #0c3d21;
+  --forest-800: #0f4d2a;
+  --forest-700: #146235;
+  --leaf-500: #6fb63e;
+  --leaf-300: #b9df9a;
+  --leaf-100: #e4f2d8;
+  --leaf-50: #f3f8ee;
+  --basket-600: #b85f12;
+  --basket-500: #d9771e;
+  --basket-100: #fbe7d1;
+  --pepper-400: #f5b700;
+  --pepper-100: #fdf1c7;
+  --tomato-600: #c42a1c;
+  --tomato-100: #fbdcd8;
+  --ink-900: #10241a;
+  --ink-600: #44564b;
+  --ink-400: #7d8c82;
+  --line: #dfe7d8;
+  --paper: #ffffff;
+
+  /* ---- Layer 2: semantic ---- */
+  --surface-page: var(--leaf-50);
+  --surface-card: var(--paper);
+  --surface-sunken: var(--leaf-100);
+  --surface-brand: var(--forest-800);
+  --surface-brand-deep: var(--forest-950);
+  --text-strong: var(--ink-900);
+  --text-body: var(--ink-600);
+  --text-subtle: var(--ink-400);
+  --text-on-brand: #f3f8ee;
+  --accent-brand: var(--forest-800);
+  --accent-fresh: var(--leaf-500);
+  --accent-warm: var(--basket-500);
+  --accent-highlight: var(--pepper-400);
+  --accent-danger: var(--tomato-600);
+  --border-subtle: var(--line);
+  --focus-ring: var(--basket-500);
+
+  --radius-tag: 6px;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-stage: 32px;
+
+  --shadow-lift: 0 1px 2px rgb(16 36 26 / 6%), 0 12px 28px -12px rgb(15 77 42 / 28%);
+  --shadow-float: 0 30px 60px -20px rgb(8 43 23 / 45%);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --header-height: 72px;
+
+  /* ---- Legacy aliases (pages not yet migrated to semantic tokens) ---- */
+  --green-primary: var(--forest-800);
+  --green-dark: var(--forest-950);
+  --green-secondary: var(--forest-700);
+  --green-accent: var(--leaf-500);
+  --green-light: var(--leaf-100);
+  --gold-primary: var(--pepper-400);
+  --gold-secondary: var(--basket-500);
+  --gold-light: var(--pepper-100);
   --white: #ffffff;
-  --gray-light: #f5f5f5;
-  --gray-border: #eeeeee;
-  --gray-muted: #9e9e9e;
-  --dark: #212121;
-  --text-secondary: #555555;
-  --red: #e53935;
-  --orange: #ff6f00;
+  --gray-light: var(--leaf-50);
+  --gray-border: var(--line);
+  --gray-muted: var(--ink-400);
+  --dark: var(--ink-900);
+  --text-secondary: var(--ink-600);
+  --red: var(--tomato-600);
+  --orange: var(--basket-500);
 }

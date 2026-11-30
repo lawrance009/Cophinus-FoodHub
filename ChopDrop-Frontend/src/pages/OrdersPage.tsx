@@ -106,7 +106,7 @@ export function OrdersPage(): ReactElement {
           </p>
           <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">Order history</h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-            Track active orders and review previous ChopDrop meals tied to your customer account.
+            Track active orders and review previous Cophinus meals tied to your customer account.
           </p>
         </div>
       </section>
@@ -115,7 +115,7 @@ export function OrdersPage(): ReactElement {
         {loadState === "loading" ? <LoadingPanel label="Loading orders" /> : null}
         {loadState === "error" && error ? <EmptyState title="Orders unavailable" message={error} icon={ClipboardList} /> : null}
         {loadState === "ready" && orders.length === 0 ? (
-          <EmptyState title="No orders yet" message="Discover restaurants and place your first ChopDrop order." icon={ShoppingBag} />
+          <EmptyState title="No orders yet" message="Discover restaurants and place your first Cophinus order." icon={ShoppingBag} />
         ) : null}
         {loadState === "ready" && orders.length > 0 ? (
           <div className="grid gap-4">

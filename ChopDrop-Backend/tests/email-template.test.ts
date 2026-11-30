@@ -14,11 +14,11 @@ void describe("email templates", () => {
       purpose: "REGISTRATION_VERIFY",
     });
 
-    assert.equal(template.subject, "Verify your ChopDrop account");
+    assert.equal(template.subject, "Verify your Cophinus account");
     assert.match(template.text, /Code: 123456/);
     assert.match(template.text, /expires in 3 minutes/);
-    assert.match(template.html, /ChopDrop/);
-    assert.match(template.html, /Verify your ChopDrop account/);
+    assert.match(template.html, /Cophinus/);
+    assert.match(template.html, /Verify your Cophinus account/);
     assert.match(template.html, /123456/);
   });
 
@@ -29,9 +29,9 @@ void describe("email templates", () => {
       purpose: "LOGIN",
     });
 
-    assert.equal(template.subject, "Your ChopDrop login code");
-    assert.match(template.text, /Log in to ChopDrop/);
-    assert.match(template.html, /Log in to ChopDrop/);
+    assert.equal(template.subject, "Your Cophinus login code");
+    assert.match(template.text, /Log in to Cophinus/);
+    assert.match(template.html, /Log in to Cophinus/);
     assert.match(template.html, /654321/);
   });
 
@@ -58,8 +58,8 @@ void describe("email templates", () => {
       firstName: "<script>alert('bad')</script>",
     });
 
-    assert.equal(template.subject, "Welcome to ChopDrop");
-    assert.match(template.text, /Welcome to ChopDrop/);
+    assert.equal(template.subject, "Welcome to Cophinus");
+    assert.match(template.text, /Welcome to Cophinus/);
     assert.doesNotMatch(template.html, /<script>/);
     assert.match(
       template.html,

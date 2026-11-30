@@ -105,7 +105,7 @@ export function CustomerDashboardPage(): ReactElement {
             {dashboard?.profile ? `Welcome, ${dashboard.profile.fullName}` : "Complete your customer profile"}
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-            Manage your ChopDrop ordering profile, delivery addresses, and order history.
+            Manage your Cophinus ordering profile, delivery addresses, and order history.
           </p>
         </div>
       </section>

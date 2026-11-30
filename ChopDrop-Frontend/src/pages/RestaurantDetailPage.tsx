@@ -115,7 +115,7 @@ export function RestaurantDetailPage(): ReactElement {
                 </p>
                 <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">{restaurant.name}</h1>
                 <p className="mt-4 text-base leading-7 text-[var(--text-secondary)]">
-                  {restaurant.description ?? "Approved restaurant on ChopDrop."}
+                  {restaurant.description ?? "Approved restaurant on Cophinus."}
                 </p>
 
                 <div className="mt-6 grid gap-3 text-sm font-bold text-[var(--text-secondary)] sm:grid-cols-2">

@@ -270,8 +270,8 @@ export function AuthPage(): ReactElement {
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">
                 {mode === "register"
-                  ? "Create your ChopDrop account with your profile details and verify your email."
-                  : "Log in with the email already registered to your ChopDrop customer account."}
+                  ? "Create your Cophinus account with your profile details and verify your email."
+                  : "Log in with the email already registered to your Cophinus customer account."}
               </p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import type { FormEvent, ReactElement } from "react";
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 
 import type { LocationOption } from "../../types/discovery";
 
@@ -10,11 +10,19 @@ export type LocationSearchValues = {
   search: string;
 };
 
+const fieldLabel = "text-xs font-semibold text-ink-400";
+const fieldControl =
+  "w-full min-w-0 appearance-none bg-transparent text-[0.95rem] font-semibold text-ink-900 outline-none placeholder:font-normal placeholder:text-ink-400";
+
+/**
+ * One bar, three answers: which city, which area, what food. Location comes
+ * first because V1 discovery is deliberately area-based, not GPS-based.
+ */
 export function LocationSearchPanel({
   locations,
   initialValues,
   onSubmit,
-  compact = false
+  compact = false,
 }: {
   locations: LocationOption[];
   initialValues: LocationSearchValues;
@@ -31,73 +39,49 @@ export function LocationSearchPanel({
     setSearch(initialValues.search);
   }, [initialValues.area, initialValues.city, initialValues.search]);
 
-  const selectedLocation = useMemo(
-    () => locations.find((location) => location.city === city),
-    [city, locations]
+  const areaOptions = useMemo(
+    () => locations.find((location) => location.city === city)?.areas ?? [],
+    [city, locations],
   );
-  const areaOptions = selectedLocation?.areas ?? [];
   const cityExists = locations.some((location) => location.city === city);
-  const areaExists = areaOptions.includes(area);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    onSubmit({
-      city,
-      area,
-      search: search.trim()
-    });
+    onSubmit({ city, area, search: search.trim() });
   }
 
   function handleCityChange(nextCity: string): void {
     setCity(nextCity);
-    const nextLocation = locations.find((location) => location.city === nextCity);
-
-    setArea(nextLocation?.areas[0] ?? "");
+    setArea(locations.find((location) => location.city === nextCity)?.areas[0] ?? "");
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      className={
-        compact
-          ? "grid gap-4 rounded-chopdrop border border-[var(--gray-border)] bg-white p-4 shadow-chopdrop lg:grid-cols-[1fr_1fr_2fr_auto]"
-          : "grid gap-4 rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-chopdrop lg:grid-cols-[1.1fr_1fr_1fr_2fr_auto] lg:items-end"
-      }
+      role="search"
+      className={`grid gap-1 rounded-[22px] bg-white p-2 shadow-lift ring-1 ring-line sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.15fr)_minmax(0,1.3fr)_auto] sm:items-stretch ${
+        compact ? "" : "lg:max-w-[680px]"
+      }`}
     >
-      {!compact ? (
-        <div className="self-center">
-          <p className="text-base font-extrabold text-[var(--green-primary)]">Where are you ordering from?</p>
-        </div>
-      ) : null}
-
-      <label className="grid gap-2 text-xs font-bold text-[var(--text-secondary)]">
-        Select City
-        <select
-          value={city}
-          onChange={(event) => handleCityChange(event.target.value)}
-          className="h-12 w-full rounded-chopdrop border border-[var(--gray-border)] bg-white px-3 text-sm font-bold text-[var(--dark)] outline-none focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-        >
-          {!city || !cityExists ? (
-            <option value={city}>{city ? city : "Select city"}</option>
-          ) : null}
-          {locations.map((location) => (
-            <option key={location.city} value={location.city}>
-              {location.city}
-            </option>
-          ))}
-        </select>
+      <label className="flex items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors focus-within:bg-leaf-50 hover:bg-leaf-50">
+        <MapPin size={18} className="shrink-0 text-basket-500" aria-hidden="true" />
+        <span className="grid min-w-0 flex-1">
+          <span className={fieldLabel}>City</span>
+          <select value={city} onChange={(event) => handleCityChange(event.target.value)} className={fieldControl}>
+            {!cityExists ? <option value={city}>{city || "Choose city"}</option> : null}
+            {locations.map((location) => (
+              <option key={location.city} value={location.city}>
+                {location.city}
+              </option>
+            ))}
+          </select>
+        </span>
       </label>
 
-      <label className="grid gap-2 text-xs font-bold text-[var(--text-secondary)]">
-        Select Area
-        <select
-          value={area}
-          onChange={(event) => setArea(event.target.value)}
-          className="h-12 w-full rounded-chopdrop border border-[var(--gray-border)] bg-white px-3 text-sm font-bold text-[var(--dark)] outline-none focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-        >
-          {!area || !areaExists ? (
-            <option value={area}>{area ? area : "Select area"}</option>
-          ) : null}
+      <label className="grid rounded-2xl px-4 py-2.5 transition-colors focus-within:bg-leaf-50 hover:bg-leaf-50 sm:border-l sm:border-line">
+        <span className={fieldLabel}>Area</span>
+        <select value={area} onChange={(event) => setArea(event.target.value)} className={fieldControl}>
+          {!areaOptions.includes(area) ? <option value={area}>{area || "Choose area"}</option> : null}
           {areaOptions.map((option) => (
             <option key={option} value={option}>
               {option}
@@ -106,22 +90,23 @@ export function LocationSearchPanel({
         </select>
       </label>
 
-      <label className="grid gap-2 text-xs font-bold text-[var(--text-secondary)]">
-        Search food or restaurant
+      <label className="grid rounded-2xl px-4 py-2.5 transition-colors focus-within:bg-leaf-50 hover:bg-leaf-50 sm:border-l sm:border-line">
+        <span className={fieldLabel}>Craving</span>
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-sm font-semibold text-[var(--dark)] outline-none focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-          placeholder="Search for food, cuisines or restaurants..."
+          className={fieldControl}
+          placeholder="Ndolé, soya, poulet DG…"
+          maxLength={80}
         />
       </label>
 
       <button
         type="submit"
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white hover:bg-[var(--green-secondary)]"
+        className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-forest-800 px-6 font-bold text-leaf-50 transition hover:bg-forest-900 active:scale-[0.97] sm:h-auto"
       >
-        <Search aria-hidden="true" size={18} />
-        <span className="sr-only">Search</span>
+        <Search size={18} aria-hidden="true" />
+        <span>Find food</span>
       </button>
     </form>
   );

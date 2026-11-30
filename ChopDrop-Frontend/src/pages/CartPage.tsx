@@ -29,7 +29,7 @@ export function CartPage(): ReactElement {
           </p>
           <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">Your order</h1>
           <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-            ChopDrop keeps one restaurant per cart so each order can be prepared and fulfilled cleanly.
+            Cophinus keeps one restaurant per cart so each order can be prepared and fulfilled cleanly.
           </p>
         </div>
       </section>
