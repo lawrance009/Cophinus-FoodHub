@@ -1,0 +1,53 @@
+{
+  "name": "chopdrop-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ChopDrop V1 backend API built with Node.js, Express, TypeScript, and PostgreSQL.",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "nodemon",
+    "dev:tsx": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src tests --max-warnings=0",
+    "test": "node --import ./tests/test-env.mjs --import tsx --test --test-concurrency=1 tests/**/*.test.ts",
+    "db:migrate": "npm run build && node dist/shared/database/scripts/migrate.js",
+    "db:seed": "npm run build && node dist/shared/database/scripts/seed.js",
+    "db:migrate:tsx": "tsx src/shared/database/scripts/migrate.ts",
+    "db:seed:tsx": "tsx src/shared/database/scripts/seed.ts",
+    "admin:bootstrap": "npm run build && node dist/modules/auth/scripts/bootstrap-super-admin.js",
+    "admin:bootstrap:tsx": "tsx src/modules/auth/scripts/bootstrap-super-admin.ts"
+  },
+  "dependencies": {
+    "@types/nodemailer": "^8.0.1",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "nodemailer": "^10.0.1",
+    "nodemon": "^3.1.14",
+    "pg": "^8.16.3",
+    "pino": "^10.1.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.15.6",
+    "@types/supertest": "^6.0.3",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.0"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  }
+}

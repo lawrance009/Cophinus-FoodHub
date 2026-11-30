@@ -1,0 +1,6 @@
+{
+  "watch": ["src", "database"],
+  "ext": "ts,json,sql",
+  "ignore": ["dist", "node_modules", "tests"],
+  "exec": "npm.cmd run build && node dist/index.js"
+}

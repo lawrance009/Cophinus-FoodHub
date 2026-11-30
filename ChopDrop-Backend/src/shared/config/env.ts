@@ -1,0 +1,124 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config();
+
+const booleanFromEnv = z
+  .union([z.boolean(), z.string()])
+  .optional()
+  .transform((value) => {
+    if (typeof value === "boolean") {
+      return value;
+    }
+
+    if (typeof value === "string") {
+      return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+    }
+
+    return false;
+  });
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().positive().default(4000),
+    API_VERSION: z.string().trim().min(1).default("v1"),
+    DATABASE_URL: z.string().trim().min(1).optional(),
+    DATABASE_SSL: booleanFromEnv,
+    CORS_ORIGINS: z.string().trim().min(1).default("http://localhost:5173"),
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+    AUTH_TOKEN_SECRET: z.string().trim().min(32).optional(),
+    AUTH_ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+    AUTH_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+    AUTH_REFRESH_COOKIE_NAME: z.string().trim().min(1).default("chopdrop_refresh"),
+    OTP_EXPIRY_MINUTES: z.coerce.number().int().positive().default(3),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().positive().default(60),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(3),
+    EMAIL_DELIVERY_MODE: z.enum(["console", "smtp"]).default("console"),
+    SMTP_HOST: z.string().trim().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_SECURE: booleanFromEnv,
+    SMTP_USER: z.string().trim().min(1).optional(),
+    SMTP_PASS: z.string().trim().min(1).optional(),
+    SMTP_FROM: z.string().trim().min(1).default("ChopDrop <no-reply@chopdrop.test>"),
+    BOOTSTRAP_SUPER_ADMIN_EMAIL: z.string().trim().email().optional()
+  })
+  .superRefine((value, context) => {
+    if (value.NODE_ENV === "production" && !value.DATABASE_URL) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["DATABASE_URL"],
+        message: "DATABASE_URL is required in production."
+      });
+    }
+
+    if (value.NODE_ENV === "production" && !value.AUTH_TOKEN_SECRET) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["AUTH_TOKEN_SECRET"],
+        message: "AUTH_TOKEN_SECRET is required in production."
+      });
+    }
+
+    if (value.NODE_ENV === "production" && value.EMAIL_DELIVERY_MODE !== "smtp") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["EMAIL_DELIVERY_MODE"],
+        message: "EMAIL_DELIVERY_MODE must be smtp in production."
+      });
+    }
+
+    if (value.EMAIL_DELIVERY_MODE === "smtp") {
+      for (const key of ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"] as const) {
+        if (!value[key]) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: `${key} is required when EMAIL_DELIVERY_MODE=smtp.`
+          });
+        }
+      }
+    }
+  });
+
+const parsedEnv = envSchema.safeParse(process.env);
+
+if (!parsedEnv.success) {
+  const formattedIssues = parsedEnv.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+  throw new Error(`Invalid backend environment configuration: ${formattedIssues.join("; ")}`);
+}
+
+const corsOrigins = parsedEnv.data.CORS_ORIGINS.split(",")
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0);
+
+export const config = {
+  nodeEnv: parsedEnv.data.NODE_ENV,
+  port: parsedEnv.data.PORT,
+  apiVersion: parsedEnv.data.API_VERSION,
+  databaseUrl: parsedEnv.data.DATABASE_URL,
+  databaseSsl: parsedEnv.data.DATABASE_SSL,
+  corsOrigins,
+  logLevel: parsedEnv.data.LOG_LEVEL,
+  rateLimitWindowMs: parsedEnv.data.RATE_LIMIT_WINDOW_MS,
+  rateLimitMax: parsedEnv.data.RATE_LIMIT_MAX,
+  authTokenSecret:
+    parsedEnv.data.AUTH_TOKEN_SECRET ?? "development-only-chopdrop-auth-secret-change-before-production",
+  authAccessTokenTtlMinutes: parsedEnv.data.AUTH_ACCESS_TOKEN_TTL_MINUTES,
+  authRefreshTokenTtlDays: parsedEnv.data.AUTH_REFRESH_TOKEN_TTL_DAYS,
+  authRefreshCookieName: parsedEnv.data.AUTH_REFRESH_COOKIE_NAME,
+  otpExpiryMinutes: parsedEnv.data.OTP_EXPIRY_MINUTES,
+  otpResendCooldownSeconds: parsedEnv.data.OTP_RESEND_COOLDOWN_SECONDS,
+  otpMaxAttempts: parsedEnv.data.OTP_MAX_ATTEMPTS,
+  emailDeliveryMode: parsedEnv.data.EMAIL_DELIVERY_MODE,
+  smtpHost: parsedEnv.data.SMTP_HOST,
+  smtpPort: parsedEnv.data.SMTP_PORT,
+  smtpSecure: parsedEnv.data.SMTP_SECURE,
+  smtpUser: parsedEnv.data.SMTP_USER,
+  smtpPass: parsedEnv.data.SMTP_PASS,
+  smtpFrom: parsedEnv.data.SMTP_FROM,
+  bootstrapSuperAdminEmail: parsedEnv.data.BOOTSTRAP_SUPER_ADMIN_EMAIL,
+  isProduction: parsedEnv.data.NODE_ENV === "production"
+} as const;
