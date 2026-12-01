@@ -35,6 +35,20 @@ export async function getOrder(accessToken: AccessToken, orderId: string): Promi
   return response.data.data.order;
 }
 
+export async function cancelOrder(
+  accessToken: AccessToken,
+  orderId: string,
+  reason?: string
+): Promise<CustomerOrderDetail> {
+  const response = await apiClient.post<ApiSuccessResponse<{ order: CustomerOrderDetail }>>(
+    `/orders/${orderId}/cancel`,
+    reason ? { reason } : {},
+    { headers: authHeaders(accessToken) }
+  );
+
+  return response.data.data.order;
+}
+
 function normalizeOrderInput(input: CreateOrderInput): Record<string, unknown> {
   return {
     fulfillmentType: input.fulfillmentType,

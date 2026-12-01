@@ -1,12 +1,16 @@
 import type { FormEvent, ReactElement } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Banknote, ClipboardCheck, Loader2, MapPin, ShoppingBag, Truck, UserRound } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { LayoutGroup, motion } from "framer-motion";
+import { ArrowRight, Banknote, Loader2, MapPin, ShoppingBag, Store, Truck, UserRound } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { EmptyState } from "../components/common/EmptyState";
 import { LoadingPanel } from "../components/common/LoadingPanel";
 import { PublicPageLayout } from "../components/layout/PublicPageLayout";
+import { easeOutExpo, springPop } from "../components/motion/primitives";
+import { ButtonLink } from "../components/ui/Button";
+import { getFoodImage } from "../lib/images";
 import { listCustomerAddresses } from "../lib/api/customer";
 import { getApiErrorMessage } from "../lib/api/errors";
 import { createOrder } from "../lib/api/orders";
@@ -15,7 +19,7 @@ import { useGuestCart } from "../lib/cart/GuestCartContext";
 import { formatXaf } from "../lib/format";
 import { customerRoutes, publicRoutes } from "../routes/routes";
 import type { CustomerAddress } from "../types/customer";
-import type { CustomerOrderDetail, FulfillmentType } from "../types/order";
+import type { FulfillmentType } from "../types/order";
 
 type CheckoutLoadState = "idle" | "loading" | "ready" | "error";
 
@@ -27,16 +31,12 @@ export function CheckoutPage(): ReactElement {
   const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("DELIVERY");
   const [addressId, setAddressId] = useState("");
   const [customerNote, setCustomerNote] = useState("");
-  const [createdOrder, setCreatedOrder] = useState<CustomerOrderDetail | null>(null);
+  const navigate = useNavigate();
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const deliveryFeeXaf = fulfillmentType === "DELIVERY" && items.length > 0 ? 500 : 0;
   const totalXaf = subtotalXaf + deliveryFeeXaf;
-  const selectedAddress = useMemo(
-    () => addresses.find((address) => address.id === addressId) ?? null,
-    [addressId, addresses]
-  );
 
   useEffect(() => {
     if (!accessToken || user?.role !== "CUSTOMER" || !profileComplete) {
@@ -103,9 +103,9 @@ export function CheckoutPage(): ReactElement {
         }))
       });
 
-      setCreatedOrder(order);
       clearCart();
-      toast.success("Order placed successfully.");
+      // Straight into the tracking scene; it plays a "sent" moment from this state.
+      void navigate(customerRoutes.orderDetail.replace(":id", order.id), { state: { justPlaced: true } });
     } catch (placeOrderError) {
       const message = getApiErrorMessage(placeOrderError);
 
@@ -118,7 +118,7 @@ export function CheckoutPage(): ReactElement {
 
   if (status === "checking") {
     return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
+      <PublicPageLayout>
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <LoadingPanel label="Checking account" />
         </section>
@@ -128,16 +128,15 @@ export function CheckoutPage(): ReactElement {
 
   if (!accessToken) {
     return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
+      <PublicPageLayout>
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <EmptyState title="Login required for checkout" message="Create an account or log in to place your Cophinus order." icon={UserRound} />
-          <Link
-            to={`${publicRoutes.auth}?redirectTo=${encodeURIComponent(publicRoutes.checkout)}`}
-            className="mx-auto mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
-          >
-            Login or Create Account
-            <ArrowRight aria-hidden="true" size={17} />
-          </Link>
+          <div className="mt-5 flex justify-center">
+            <ButtonLink to={`${publicRoutes.auth}?redirectTo=${encodeURIComponent(publicRoutes.checkout)}`}>
+              Sign in to check out
+              <ArrowRight aria-hidden="true" size={17} />
+            </ButtonLink>
+          </div>
         </section>
       </PublicPageLayout>
     );
@@ -145,7 +144,7 @@ export function CheckoutPage(): ReactElement {
 
   if (user?.role !== "CUSTOMER") {
     return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
+      <PublicPageLayout>
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <EmptyState title="Customer account required" message="Checkout is available for customer accounts." icon={UserRound} />
         </section>
@@ -155,200 +154,210 @@ export function CheckoutPage(): ReactElement {
 
   if (!profileComplete) {
     return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
+      <PublicPageLayout>
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <EmptyState title="Complete your profile" message="Add your name and phone before checkout." icon={UserRound} />
-          <Link
-            to={customerRoutes.profile}
-            className="mx-auto mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
-          >
-            Complete Profile
-            <ArrowRight aria-hidden="true" size={17} />
-          </Link>
-        </section>
-      </PublicPageLayout>
-    );
-  }
-
-  if (createdOrder) {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <div className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-6 shadow-sm md:p-8">
-            <p className="inline-flex items-center gap-2 rounded-chopdrop bg-[var(--green-light)] px-3 py-2 text-sm font-extrabold text-[var(--green-primary)]">
-              <ClipboardCheck aria-hidden="true" size={16} />
-              Order Placed
-            </p>
-            <h1 className="mt-5 text-3xl font-extrabold tracking-normal md:text-5xl">{createdOrder.orderNumber}</h1>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-              {createdOrder.restaurantName} received your order. Cash on Delivery is recorded as pending collection.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                to={customerRoutes.orders}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
-              >
-                View Orders
-                <ArrowRight aria-hidden="true" size={17} />
-              </Link>
-              <Link
-                to={publicRoutes.restaurants}
-                className="inline-flex h-12 items-center justify-center rounded-chopdrop border border-[var(--gray-border)] px-5 text-sm font-extrabold text-[var(--dark)]"
-              >
-                Discover More
-              </Link>
-            </div>
+          <div className="mt-5 flex justify-center">
+            <ButtonLink to={customerRoutes.profile}>
+              Complete profile
+              <ArrowRight aria-hidden="true" size={17} />
+            </ButtonLink>
           </div>
         </section>
       </PublicPageLayout>
     );
   }
 
-  return (
-    <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-      <section className="bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <p className="inline-flex items-center gap-2 rounded-chopdrop bg-[var(--green-light)] px-3 py-2 text-sm font-extrabold text-[var(--green-primary)]">
-            <ShoppingBag aria-hidden="true" size={16} />
-            Checkout
-          </p>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">Confirm your order</h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-            Prices and availability are confirmed again by Cophinus before your order is placed.
-          </p>
-        </div>
-      </section>
+  const canSubmit = !isPlacingOrder && (fulfillmentType === "PICKUP" || Boolean(addressId));
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-8">
+  return (
+    <PublicPageLayout>
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <motion.h1
+          className="text-display-lg font-extrabold text-forest-900"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: easeOutExpo }}
+        >
+          Almost at your door.
+        </motion.h1>
+        <p className="mt-3 max-w-xl text-ink-600">
+          We check prices and availability again on our side before the kitchen sees your order.
+        </p>
+
         {items.length === 0 ? (
-          <EmptyState title="Your cart is empty" message="Add meals before starting checkout." icon={ShoppingBag} />
+          <div className="mt-10">
+            <EmptyState
+              title="Your basket is empty"
+              message="Add a few dishes first, then come back here."
+              icon={ShoppingBag}
+              action={<ButtonLink to={publicRoutes.restaurants}>Find restaurants</ButtonLink>}
+            />
+          </div>
         ) : (
-          <>
-            <form onSubmit={(event) => void handleSubmit(event)} className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm md:p-7">
-              <h2 className="text-xl font-extrabold tracking-normal">Fulfillment</h2>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setFulfillmentType("DELIVERY")}
-                  className={
-                    fulfillmentType === "DELIVERY"
-                      ? "flex min-h-16 items-center gap-3 rounded-chopdrop border border-[var(--green-primary)] bg-[var(--green-light)] px-4 text-left text-sm font-extrabold text-[var(--green-primary)]"
-                      : "flex min-h-16 items-center gap-3 rounded-chopdrop border border-[var(--gray-border)] px-4 text-left text-sm font-extrabold text-[var(--dark)]"
-                  }
-                >
-                  <Truck aria-hidden="true" size={19} />
-                  Delivery
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFulfillmentType("PICKUP")}
-                  className={
-                    fulfillmentType === "PICKUP"
-                      ? "flex min-h-16 items-center gap-3 rounded-chopdrop border border-[var(--green-primary)] bg-[var(--green-light)] px-4 text-left text-sm font-extrabold text-[var(--green-primary)]"
-                      : "flex min-h-16 items-center gap-3 rounded-chopdrop border border-[var(--gray-border)] px-4 text-left text-sm font-extrabold text-[var(--dark)]"
-                  }
-                >
-                  <ShoppingBag aria-hidden="true" size={19} />
-                  Pickup
-                </button>
-              </div>
+          <div className="mt-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <form id="checkout-form" onSubmit={(event) => void handleSubmit(event)} className="grid gap-8">
+              <fieldset>
+                <legend className="font-display text-2xl font-bold text-ink-900">How do you want it?</legend>
+                <LayoutGroup>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup">
+                    {fulfillmentOptions.map((option) => {
+                      const active = fulfillmentType === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setFulfillmentType(option.value)}
+                          className={`relative flex items-center gap-4 rounded-card p-5 text-left transition-colors ${
+                            active ? "text-leaf-50" : "bg-white text-ink-900 ring-1 ring-line hover:ring-forest-800"
+                          }`}
+                        >
+                          {active ? (
+                            <motion.span layoutId="fulfillment" className="absolute inset-0 rounded-card bg-forest-800" transition={springPop} />
+                          ) : null}
+                          <option.icon className="relative shrink-0" size={26} aria-hidden="true" />
+                          <span className="relative">
+                            <span className="block font-display text-xl font-bold">{option.title}</span>
+                            <span className={`text-sm ${active ? "text-leaf-50/75" : "text-ink-600"}`}>{option.note}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </LayoutGroup>
+              </fieldset>
 
               {fulfillmentType === "DELIVERY" ? (
-                <div className="mt-6">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 className="text-xl font-extrabold tracking-normal">Delivery address</h2>
-                    <Link to={customerRoutes.addresses} className="text-sm font-extrabold text-[var(--green-primary)]">
-                      Manage addresses
+                <motion.fieldset initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <legend className="font-display text-2xl font-bold text-ink-900">Where to?</legend>
+                    <Link to={customerRoutes.addresses} className="text-sm font-semibold text-forest-800 hover:underline">
+                      Add or edit addresses
                     </Link>
                   </div>
-
-                  {loadState === "loading" ? <LoadingPanel label="Loading addresses" /> : null}
-                  {loadState === "error" && error ? <EmptyState title="Addresses unavailable" message={error} icon={MapPin} /> : null}
+                  {loadState === "loading" ? <LoadingPanel label="Loading your addresses" /> : null}
+                  {loadState === "error" && error ? (
+                    <EmptyState title="We couldn't load your addresses" message={error} icon={MapPin} />
+                  ) : null}
                   {loadState === "ready" && addresses.length === 0 ? (
-                    <EmptyState title="No delivery address" message="Add an address before placing a delivery order." icon={MapPin} />
-                  ) : null}
-                  {addresses.length > 0 ? (
-                    <label className="mt-4 grid gap-2 text-sm font-bold text-[var(--dark)]">
-                      Saved address
-                      <select
-                        value={addressId}
-                        onChange={(event) => setAddressId(event.target.value)}
-                        className="h-12 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 font-semibold outline-none focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                        required={fulfillmentType === "DELIVERY"}
-                      >
-                        {addresses.map((address) => (
-                          <option key={address.id} value={address.id}>
-                            {address.label} - {address.area}, {address.city}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ) : null}
-                  {selectedAddress ? (
-                    <div className="mt-4 rounded-chopdrop bg-[var(--gray-light)] p-4 text-sm leading-6">
-                      <p className="font-extrabold text-[var(--dark)]">{selectedAddress.streetAddress}</p>
-                      <p className="font-semibold text-[var(--text-secondary)]">{selectedAddress.phone}</p>
+                    <div className="mt-4">
+                      <EmptyState
+                        title="No saved address yet"
+                        message="Add one so the rider knows where to go."
+                        icon={MapPin}
+                        action={<ButtonLink to={customerRoutes.addresses}>Add an address</ButtonLink>}
+                      />
                     </div>
                   ) : null}
-                </div>
+                  <div className="mt-4 grid gap-3">
+                    {addresses.map((address) => {
+                      const active = address.id === addressId;
+                      return (
+                        <label
+                          key={address.id}
+                          className={`flex cursor-pointer gap-4 rounded-card bg-white p-4 ring-2 transition-colors ${
+                            active ? "ring-basket-500" : "ring-transparent hover:ring-line"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="address"
+                            value={address.id}
+                            checked={active}
+                            onChange={() => setAddressId(address.id)}
+                            className="mt-1 h-4 w-4 accent-[var(--basket-500)]"
+                          />
+                          <span>
+                            <span className="block font-semibold text-ink-900">
+                              {address.label}, {address.area}, {address.city}
+                            </span>
+                            <span className="text-sm text-ink-600">
+                              {address.streetAddress}. {address.phone}
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </motion.fieldset>
               ) : null}
 
-              <label className="mt-6 grid gap-2 text-sm font-bold text-[var(--dark)]">
-                Order note
+              <label className="grid gap-2">
+                <span className="font-display text-2xl font-bold text-ink-900">Anything the kitchen should know?</span>
                 <textarea
                   value={customerNote}
                   onChange={(event) => setCustomerNote(event.target.value)}
-                  className="min-h-24 rounded-chopdrop border border-[var(--gray-border)] p-4 font-semibold outline-none focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                  placeholder="Extra pepper, call before arrival..."
+                  maxLength={500}
+                  className="min-h-24 rounded-card bg-white p-4 outline-none ring-1 ring-line focus:ring-2 focus:ring-forest-800"
+                  placeholder="Extra pepper, no onions, call when you arrive…"
                 />
               </label>
-
-              <button
-                type="submit"
-                disabled={isPlacingOrder || (fulfillmentType === "DELIVERY" && !addressId)}
-                className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white transition hover:bg-[var(--green-dark)] disabled:cursor-not-allowed disabled:bg-[var(--gray-border)] disabled:text-[var(--text-secondary)]"
-              >
-                {isPlacingOrder ? <Loader2 aria-hidden="true" className="animate-spin" size={18} /> : <Banknote aria-hidden="true" size={18} />}
-                Place Order
-              </button>
-              {error ? <p className="mt-4 text-sm font-bold text-red-700">{error}</p> : null}
+              {error && loadState !== "error" ? (
+                <p className="font-semibold text-tomato-600" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </form>
 
-            <aside className="h-fit rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-              <h2 className="text-xl font-extrabold tracking-normal">Order Summary</h2>
-              <p className="mt-2 text-sm font-semibold text-[var(--text-secondary)]">{restaurantName}</p>
-              <div className="mt-5 grid gap-4">
+            <aside className="rounded-card bg-white p-6 shadow-lift lg:sticky lg:top-24">
+              <h2 className="text-2xl font-bold text-ink-900">Your basket</h2>
+              <p className="text-sm text-ink-600">from {restaurantName}</p>
+              <ul className="mt-5 grid gap-3">
                 {items.map((item) => (
-                  <div key={item.id} className="grid grid-cols-[1fr_auto] gap-3 border-b border-[var(--gray-border)] pb-3 text-sm">
-                    <span className="font-bold text-[var(--dark)]">
-                      {item.quantity} x {item.name}
+                  <li key={item.id} className="flex items-center gap-3">
+                    <img src={getFoodImage(item.imageUrl)} alt="" className="h-12 w-12 rounded-control object-cover" loading="lazy" />
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-semibold">{item.quantity}×</span> {item.name}
                     </span>
-                    <span className="font-extrabold text-[var(--green-primary)]">{formatXaf(item.priceXaf * item.quantity)}</span>
-                  </div>
+                    <span className="tabular-nums text-ink-600">{formatXaf(item.priceXaf * item.quantity)}</span>
+                  </li>
                 ))}
+              </ul>
+              <dl className="mt-5 grid gap-2 border-t-2 border-dashed border-line pt-4 text-ink-600">
+                <SummaryRow label={`Food (${itemCount})`} value={formatXaf(subtotalXaf)} />
+                <SummaryRow label="Delivery" value={deliveryFeeXaf ? formatXaf(deliveryFeeXaf) : "Free"} />
+              </dl>
+              <div className="mt-4 flex items-baseline justify-between">
+                <span className="font-semibold text-ink-900">Pay in cash</span>
+                <span className="font-display text-3xl font-bold text-ink-900">{formatXaf(totalXaf)}</span>
               </div>
-              <div className="mt-5 grid gap-3 text-sm">
-                <SummaryRow label={`${itemCount} items`} value={formatXaf(subtotalXaf)} />
-                <SummaryRow label="Delivery fee" value={formatXaf(deliveryFeeXaf)} />
-                <SummaryRow label="Payment" value="Cash on Delivery" />
-              </div>
-              <div className="mt-5 flex items-center justify-between border-t border-[var(--gray-border)] pt-5 text-lg font-extrabold">
-                <span>Total</span>
-                <span className="text-[var(--green-primary)]">{formatXaf(totalXaf)}</span>
-              </div>
+              {/* `form` attribute ties this button to the form even though it lives in the sidebar. */}
+              <button
+                type="submit"
+                form="checkout-form"
+                disabled={!canSubmit}
+                className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-[14px] bg-basket-500 font-bold text-white shadow-lift transition hover:bg-basket-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isPlacingOrder ? (
+                  <Loader2 className="animate-spin" size={18} aria-hidden="true" />
+                ) : (
+                  <Banknote size={18} aria-hidden="true" />
+                )}
+                {isPlacingOrder ? "Sending to the kitchen…" : `Place order, ${formatXaf(totalXaf)}`}
+              </button>
+              <p className="mt-3 text-center text-xs text-ink-400">
+                You pay {fulfillmentType === "DELIVERY" ? "the rider" : "at the counter"}. No card needed.
+              </p>
             </aside>
-          </>
+          </div>
         )}
-      </section>
+      </div>
     </PublicPageLayout>
   );
 }
 
+const fulfillmentOptions = [
+  { value: "DELIVERY", icon: Truck, title: "Deliver to me", note: "500 XAF delivery fee" },
+  { value: "PICKUP", icon: Store, title: "I'll pick it up", note: "No delivery fee" },
+] as const;
+
 function SummaryRow({ label, value }: { label: string; value: string }): ReactElement {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="font-bold text-[var(--text-secondary)]">{label}</span>
-      <span className="text-right font-extrabold text-[var(--dark)]">{value}</span>
+    <div className="flex justify-between">
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
     </div>
   );
 }

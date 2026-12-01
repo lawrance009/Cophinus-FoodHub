@@ -34,10 +34,23 @@ export async function verifyLoginOtp(email: string, otp: string): Promise<AuthSe
   return response.data.data;
 }
 
-export async function refreshAuthSession(): Promise<AuthSessionResult> {
-  const response = await apiClient.post<ApiSuccessResponse<AuthSessionResult>>("/auth/refresh");
+let refreshInFlight: Promise<AuthSessionResult> | null = null;
 
-  return response.data.data;
+/**
+ * Single-flight refresh. The server rotates the refresh token on every use, so
+ * two parallel refreshes would race: the first wins, the second presents an
+ * already-rotated token, gets 401, and logs the user out. Concurrent callers
+ * (StrictMode double effects, several components, a retry) share one request.
+ */
+export function refreshAuthSession(): Promise<AuthSessionResult> {
+  refreshInFlight ??= apiClient
+    .post<ApiSuccessResponse<AuthSessionResult>>("/auth/refresh")
+    .then((response) => response.data.data)
+    .finally(() => {
+      refreshInFlight = null;
+    });
+
+  return refreshInFlight;
 }
 
 export async function getCurrentUser(accessToken: string): Promise<MeResult> {

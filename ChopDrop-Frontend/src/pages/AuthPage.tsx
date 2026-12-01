@@ -1,114 +1,71 @@
-import type { FormEvent, ReactElement } from "react";
+import type { FormEvent, InputHTMLAttributes, ReactElement } from "react";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Home,
-  KeyRound,
-  Loader2,
-  LogIn,
-  LogOut,
-  Mail,
-  Phone,
-  ShieldCheck,
-  UserPlus,
-  UserRound,
-} from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, ArrowRight, KeyRound, Loader2, LogOut, Mail, RotateCw, ShieldCheck, UserPlus } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import { ToghuBand } from "../components/brand/ToghuBand";
 import { PublicPageLayout } from "../components/layout/PublicPageLayout";
-import {
-  registerCustomer,
-  requestLoginOtp,
-  verifyLoginOtp,
-  verifyRegistration,
-} from "../lib/api/auth";
+import { easeOutExpo, springPop } from "../components/motion/primitives";
+import { Button, ButtonLink } from "../components/ui/Button";
+import { registerCustomer, requestLoginOtp, verifyLoginOtp, verifyRegistration } from "../lib/api/auth";
 import { getApiErrorMessage } from "../lib/api/errors";
 import { useAuth } from "../lib/auth/AuthContext";
 import { customerRoutes, publicRoutes } from "../routes/routes";
+import tote from "../assets/images/cophinus-tote.webp";
 import type { RegisterCustomerInput, RequestOtpResult } from "../types/auth";
 
 type AuthMode = "login" | "register";
 type LoadingAction = "request" | "verify" | "logout" | null;
 
-type RegistrationForm = RegisterCustomerInput;
-
-const defaultRegistrationForm: RegistrationForm = {
+const defaultRegistrationForm: RegisterCustomerInput = {
   firstName: "",
   lastName: "",
   email: "",
   phone: "",
 };
 
+const stepTransition = { duration: 0.45, ease: easeOutExpo };
+
 export function AuthPage(): ReactElement {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = useMemo(
-    () => getSafeRedirect(searchParams.get("redirectTo")),
-    [searchParams],
-  );
-  const { isAuthenticated, profileComplete, signIn, signOut, status, user } =
-    useAuth();
+  const redirectTo = useMemo(() => getSafeRedirect(searchParams.get("redirectTo")), [searchParams]);
+  const { isAuthenticated, profileComplete, signIn, signOut, status, user } = useAuth();
   const [mode, setMode] = useState<AuthMode>("login");
   const [loginEmail, setLoginEmail] = useState("");
-  const [registrationForm, setRegistrationForm] = useState<RegistrationForm>(
-    defaultRegistrationForm,
-  );
+  const [registrationForm, setRegistrationForm] = useState<RegisterCustomerInput>(defaultRegistrationForm);
   const [otp, setOtp] = useState("");
   const [otpRequest, setOtpRequest] = useState<RequestOtpResult | null>(null);
-  const [pendingEmail, setPendingEmail] = useState("");
   const [pendingMode, setPendingMode] = useState<AuthMode | null>(null);
   const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!otpRequest) {
-      return undefined;
-    }
-
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-
-    return () => {
-      window.clearInterval(timer);
-    };
+    if (!otpRequest) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
   }, [otpRequest]);
 
-  const expiresInSeconds = otpRequest
-    ? secondsUntil(otpRequest.expiresAt, now)
-    : 0;
-  const resendInSeconds = otpRequest
-    ? secondsUntil(otpRequest.resendAvailableAt, now)
-    : 0;
-  const canSubmitOtp =
-    otp.trim().length === 6 && Boolean(otpRequest) && expiresInSeconds > 0;
-  const accountHref =
-    redirectTo ??
-    (profileComplete ? customerRoutes.dashboard : customerRoutes.profile);
+  const expiresInSeconds = otpRequest ? secondsUntil(otpRequest.expiresAt, now) : 0;
+  const resendInSeconds = otpRequest ? secondsUntil(otpRequest.resendAvailableAt, now) : 0;
+  const canSubmitOtp = otp.length === 6 && expiresInSeconds > 0;
+  const accountHref = redirectTo ?? (profileComplete ? customerRoutes.dashboard : customerRoutes.profile);
+  const registrationReady = Object.values(registrationForm).every((value) => value.trim().length > 0);
+  const isCheckout = redirectTo?.startsWith(publicRoutes.checkout) ?? false;
 
-  async function handleLoginRequest(
-    event: FormEvent<HTMLFormElement>,
-  ): Promise<void> {
-    event.preventDefault();
+  async function requestCode(nextMode: AuthMode): Promise<void> {
     setLoadingAction("request");
     setError(null);
-    setNotice(null);
-
     try {
-      const result = await requestLoginOtp(loginEmail);
-
-      activateOtpStep(result, "login");
-      const message = result.delivery.sent
-        ? "Login OTP sent."
-        : "Development login OTP generated.";
-
-      setNotice(message);
-      toast.success(message);
+      const result = nextMode === "login" ? await requestLoginOtp(loginEmail) : await registerCustomer(registrationForm);
+      setOtpRequest(result);
+      setPendingMode(nextMode);
+      setOtp("");
+      setNow(Date.now());
+      toast.success(result.delivery.sent ? `We sent a code to ${result.email}.` : "Development code generated.");
     } catch (requestError) {
       showError(requestError);
     } finally {
@@ -116,60 +73,20 @@ export function AuthPage(): ReactElement {
     }
   }
 
-  async function handleRegistrationRequest(
-    event: FormEvent<HTMLFormElement>,
-  ): Promise<void> {
+  async function handleVerifyOtp(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setLoadingAction("request");
-    setError(null);
-    setNotice(null);
-
-    try {
-      const result = await registerCustomer(registrationForm);
-
-      activateOtpStep(result, "register");
-      const message = result.delivery.sent
-        ? "Registration OTP sent."
-        : "Development registration OTP generated.";
-
-      setNotice(message);
-      toast.success(message);
-    } catch (requestError) {
-      showError(requestError);
-    } finally {
-      setLoadingAction(null);
-    }
-  }
-
-  async function handleVerifyOtp(
-    event: FormEvent<HTMLFormElement>,
-  ): Promise<void> {
-    event.preventDefault();
-
-    if (!pendingMode || !pendingEmail) {
-      return;
-    }
+    if (!pendingMode || !otpRequest) return;
 
     setLoadingAction("verify");
     setError(null);
-    setNotice(null);
-
     try {
       const result =
         pendingMode === "register"
-          ? await verifyRegistration(pendingEmail, otp)
-          : await verifyLoginOtp(pendingEmail, otp);
-
+          ? await verifyRegistration(otpRequest.email, otp)
+          : await verifyLoginOtp(otpRequest.email, otp);
       signIn(result);
-      const message =
-        pendingMode === "register"
-          ? "Customer account created."
-          : "Signed in successfully.";
-      const destination = redirectTo ?? customerRoutes.dashboard;
-
-      setNotice(message);
-      toast.success(message);
-      void navigate(destination);
+      toast.success(pendingMode === "register" ? "Welcome to Cophinus!" : "Welcome back.");
+      void navigate(redirectTo ?? customerRoutes.dashboard);
     } catch (verifyError) {
       showError(verifyError);
     } finally {
@@ -179,31 +96,17 @@ export function AuthPage(): ReactElement {
 
   async function handleLogout(): Promise<void> {
     setLoadingAction("logout");
-    setError(null);
-    setNotice(null);
-
     await signOut();
     setLoadingAction(null);
-    setNotice("Signed out.");
     toast.success("Signed out.");
     void navigate(publicRoutes.home, { replace: true });
   }
 
-  function activateOtpStep(result: RequestOtpResult, nextMode: AuthMode): void {
-    setOtpRequest(result);
-    setPendingEmail(result.email);
-    setPendingMode(nextMode);
-    setOtp("");
-    setNow(Date.now());
-  }
-
   function resetOtpStep(): void {
     setOtpRequest(null);
-    setPendingEmail("");
     setPendingMode(null);
     setOtp("");
     setError(null);
-    setNotice(null);
   }
 
   function changeMode(nextMode: AuthMode): void {
@@ -213,473 +116,297 @@ export function AuthPage(): ReactElement {
 
   function showError(requestError: unknown): void {
     const message = getApiErrorMessage(requestError);
-
     setError(message);
     toast.error(message);
   }
 
+  const step = isAuthenticated ? "signed-in" : otpRequest ? "otp" : mode;
+
   return (
-    <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-      <section className="bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-5 sm:px-6 lg:px-8">
-          <Link
-            to={publicRoutes.home}
-            className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--green-primary)]"
-          >
-            <Home aria-hidden="true" size={17} />
-            Home
-          </Link>
-          {isAuthenticated ? (
-            <button
-              type="button"
-              onClick={() => {
-                void handleLogout();
-              }}
-              className="inline-flex h-10 items-center gap-2 rounded-chopdrop border border-[var(--gray-border)] px-4 text-sm font-extrabold"
-            >
-              {loadingAction === "logout" ? (
-                <Loader2
-                  aria-hidden="true"
-                  className="animate-spin"
-                  size={16}
-                />
-              ) : (
-                <LogOut aria-hidden="true" size={16} />
-              )}
-              Sign Out
-            </button>
-          ) : null}
-        </div>
-      </section>
+    <PublicPageLayout>
+      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-10 lg:px-8 lg:py-14">
+        <BrandPanel isCheckout={isCheckout} />
 
-      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-8 lg:py-12">
-        <div className="min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-chopdrop md:p-7">
-          <div className="mb-6 flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-chopdrop bg-[var(--green-light)] text-[var(--green-primary)]">
-              {mode === "register" ? (
-                <UserPlus aria-hidden="true" size={24} strokeWidth={2.3} />
-              ) : (
-                <LogIn aria-hidden="true" size={24} strokeWidth={2.3} />
-              )}
-            </span>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-normal text-[var(--dark)] md:text-3xl">
-                {mode === "register"
-                  ? "Create customer account"
-                  : "Customer login"}
-              </h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">
-                {mode === "register"
-                  ? "Create your Cophinus account with your profile details and verify your email."
-                  : "Log in with the email already registered to your Cophinus customer account."}
-              </p>
-            </div>
-          </div>
-
-          <div className="mb-6 grid grid-cols-2 rounded-chopdrop border border-[var(--gray-border)] bg-[var(--gray-light)] p-1">
-            <button
-              type="button"
-              onClick={() => changeMode("login")}
-              className={
-                mode === "login"
-                  ? "h-10 rounded-chopdrop bg-white text-sm font-extrabold text-[var(--green-primary)] shadow-sm"
-                  : "h-10 rounded-chopdrop text-sm font-extrabold text-[var(--text-secondary)]"
-              }
-            >
-              Login
-            </button>
-            <button
-              type="button"
-              onClick={() => changeMode("register")}
-              className={
-                mode === "register"
-                  ? "h-10 rounded-chopdrop bg-white text-sm font-extrabold text-[var(--green-primary)] shadow-sm"
-                  : "h-10 rounded-chopdrop text-sm font-extrabold text-[var(--text-secondary)]"
-              }
-            >
-              Create Account
-            </button>
-          </div>
-
-          {status === "checking" ? <LoadingPanelInline /> : null}
-
-          {isAuthenticated ? (
-            <AuthenticatedPanel
-              accountHref={accountHref}
-              email={user?.email ?? ""}
-            />
-          ) : otpRequest ? (
-            <form
-              className="grid gap-4"
-              onSubmit={(event) => void handleVerifyOtp(event)}
-            >
-              <div className="rounded-chopdrop border border-[var(--gray-border)] bg-[var(--gray-light)] p-4">
-                <p className="text-sm font-extrabold text-[var(--dark)]">
-                  {pendingMode === "register"
-                    ? "Verify account email"
-                    : "Verify login"}
-                </p>
-                <p className="mt-1 break-all text-sm font-semibold text-[var(--text-secondary)]">
-                  {pendingEmail}
-                </p>
-              </div>
-
-              <label
-                className="grid gap-2 text-sm font-bold text-[var(--dark)]"
-                htmlFor="otp"
-              >
-                OTP
-                <input
-                  id="otp"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  value={otp}
-                  onChange={(event) =>
-                    setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-base font-semibold outline-none transition focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                  autoComplete="one-time-code"
-                  required
-                />
-              </label>
-
-              <div className="flex flex-wrap items-center gap-3 text-sm font-semibold text-[var(--text-secondary)]">
-                <span>Expires in {formatSeconds(expiresInSeconds)}</span>
-                {otpRequest.developmentOtp ? (
-                  <button
-                    type="button"
-                    onClick={() => setOtp(otpRequest.developmentOtp ?? "")}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-chopdrop border border-[var(--green-primary)] bg-[var(--green-light)] px-4 text-sm font-extrabold text-[var(--green-primary)]"
-                  >
-                    <KeyRound aria-hidden="true" size={17} />
-                    Use dev OTP
-                  </button>
-                ) : null}
-              </div>
-
-              {otpRequest.developmentOtp ? (
-                <p className="w-fit rounded-chopdrop bg-[var(--gold-light)] px-3 py-2 text-sm font-extrabold text-[var(--gold-secondary)]">
-                  {otpRequest.developmentOtp}
-                </p>
-              ) : null}
-
-              <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+        <div className="min-w-0 rounded-stage bg-white p-6 shadow-lift ring-1 ring-line sm:p-8">
+          {!isAuthenticated && !otpRequest ? (
+            <div className="mb-8 grid grid-cols-2 rounded-full bg-leaf-50 p-1 ring-1 ring-line" role="tablist" aria-label="Sign in or create an account">
+              {(["login", "register"] as const).map((tab) => (
                 <button
-                  type="submit"
-                  disabled={loadingAction === "verify" || !canSubmitOtp}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white transition hover:bg-[var(--green-dark)] disabled:cursor-not-allowed disabled:bg-[var(--gray-border)] disabled:text-[var(--text-secondary)]"
-                >
-                  {loadingAction === "verify" ? (
-                    <Loader2
-                      aria-hidden="true"
-                      className="animate-spin"
-                      size={18}
-                    />
-                  ) : (
-                    <KeyRound aria-hidden="true" size={18} />
-                  )}
-                  Verify and Continue
-                </button>
-                <button
+                  key={tab}
                   type="button"
-                  onClick={resetOtpStep}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop border border-[var(--gray-border)] px-5 text-sm font-extrabold text-[var(--dark)]"
+                  role="tab"
+                  aria-selected={mode === tab}
+                  onClick={() => changeMode(tab)}
+                  className={`relative h-11 rounded-full text-sm font-bold transition-colors ${
+                    mode === tab ? "text-leaf-50" : "text-ink-600 hover:text-ink-900"
+                  }`}
                 >
-                  <ArrowLeft aria-hidden="true" size={17} />
-                  Back
+                  {mode === tab ? (
+                    <motion.span layoutId="auth-tab" className="absolute inset-0 rounded-full bg-forest-800" transition={springPop} />
+                  ) : null}
+                  <span className="relative">{tab === "login" ? "Sign in" : "Create account"}</span>
                 </button>
-              </div>
+              ))}
+            </div>
+          ) : null}
 
-              {resendInSeconds > 0 ? (
-                <p className="text-sm font-bold text-[var(--text-secondary)]">
-                  Resend available in {formatSeconds(resendInSeconds)}
-                </p>
-              ) : null}
-            </form>
-          ) : mode === "login" ? (
-            <form
-              className="grid gap-4"
-              onSubmit={(event) => void handleLoginRequest(event)}
+          {status === "checking" ? (
+            <p className="mb-5 flex items-center gap-3 rounded-control bg-leaf-50 p-4 text-sm font-semibold text-ink-600">
+              <Loader2 size={17} className="animate-spin text-forest-800" aria-hidden="true" />
+              Checking your session…
+            </p>
+          ) : null}
+
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={step}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -24 }}
+              transition={stepTransition}
             >
-              <label
-                className="grid gap-2 text-sm font-bold text-[var(--dark)]"
-                htmlFor="login-email"
-              >
-                Email
-                <input
-                  id="login-email"
-                  type="email"
-                  value={loginEmail}
-                  onChange={(event) => setLoginEmail(event.target.value)}
-                  className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-base font-semibold outline-none transition focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                  autoComplete="email"
-                  placeholder="amina@example.com"
-                  required
-                />
-              </label>
-              <button
-                type="submit"
-                disabled={
-                  loadingAction === "request" || loginEmail.trim().length === 0
-                }
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white transition hover:bg-[var(--green-dark)] disabled:cursor-not-allowed disabled:bg-[var(--gray-border)] disabled:text-[var(--text-secondary)]"
-              >
-                {loadingAction === "request" ? (
-                  <Loader2
-                    aria-hidden="true"
-                    className="animate-spin"
-                    size={18}
-                  />
-                ) : (
-                  <Mail aria-hidden="true" size={18} />
-                )}
-                Send Login OTP
-              </button>
-            </form>
-          ) : (
-            <form
-              className="grid gap-4"
-              onSubmit={(event) => void handleRegistrationRequest(event)}
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label
-                  className="grid gap-2 text-sm font-bold text-[var(--dark)]"
-                  htmlFor="first-name"
-                >
-                  First Name
-                  <input
-                    id="first-name"
-                    value={registrationForm.firstName}
-                    onChange={(event) =>
-                      setRegistrationForm((value) => ({
-                        ...value,
-                        firstName: event.target.value,
-                      }))
+              {step === "signed-in" ? (
+                <div>
+                  <StepHeading title="You're signed in" text={`As ${user?.email ?? ""}`} />
+                  <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                    <ButtonLink to={accountHref} size="lg">
+                      Continue
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </ButtonLink>
+                    <Button variant="outline" size="lg" onClick={() => void handleLogout()} disabled={loadingAction === "logout"}>
+                      {loadingAction === "logout" ? <Spinner /> : <LogOut size={18} aria-hidden="true" />}
+                      Sign out
+                    </Button>
+                  </div>
+                </div>
+              ) : step === "otp" && otpRequest ? (
+                <form className="grid gap-5" onSubmit={(event) => void handleVerifyOtp(event)}>
+                  <StepHeading
+                    title="Check your email"
+                    text={
+                      <>
+                        Enter the 6-digit code we sent to <span className="break-all font-semibold text-ink-900">{otpRequest.email}</span>
+                      </>
                     }
-                    className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-base font-semibold outline-none transition focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                    autoComplete="given-name"
-                    placeholder="Amina"
+                  />
+                  <label htmlFor="otp" className="sr-only">
+                    6-digit code
+                  </label>
+                  <input
+                    id="otp"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    value={otp}
+                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="h-16 w-full rounded-control border-2 border-line bg-leaf-50 text-center font-display text-3xl font-bold tracking-[0.5em] text-ink-900 outline-none transition placeholder:text-ink-400/40 focus:border-forest-800 focus:bg-white"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    autoFocus
                     required
                   />
-                </label>
-                <label
-                  className="grid gap-2 text-sm font-bold text-[var(--dark)]"
-                  htmlFor="last-name"
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-600">
+                    <span aria-live="polite">
+                      {expiresInSeconds > 0 ? `Code expires in ${formatSeconds(expiresInSeconds)}` : "This code has expired."}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => pendingMode && void requestCode(pendingMode)}
+                      disabled={resendInSeconds > 0 || loadingAction === "request"}
+                      className="inline-flex items-center gap-1.5 font-semibold text-forest-800 transition hover:text-forest-950 disabled:cursor-not-allowed disabled:text-ink-400"
+                    >
+                      <RotateCw size={15} aria-hidden="true" className={loadingAction === "request" ? "animate-spin" : ""} />
+                      {resendInSeconds > 0 ? `Resend in ${formatSeconds(resendInSeconds)}` : "Resend code"}
+                    </button>
+                  </div>
+
+                  {otpRequest.developmentOtp ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-pepper-100 px-4 py-3 text-sm text-ink-900">
+                      <span>
+                        Dev code: <span className="font-mono font-bold">{otpRequest.developmentOtp}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="font-semibold text-basket-600 hover:underline"
+                        onClick={() => setOtp(otpRequest.developmentOtp ?? "")}
+                      >
+                        Fill it in
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
+                    <Button variant="ghost" size="lg" onClick={resetOtpStep}>
+                      <ArrowLeft size={18} aria-hidden="true" />
+                      Back
+                    </Button>
+                    <Button type="submit" variant="warm" size="lg" disabled={loadingAction === "verify" || !canSubmitOtp}>
+                      {loadingAction === "verify" ? <Spinner /> : <KeyRound size={18} aria-hidden="true" />}
+                      Verify and continue
+                    </Button>
+                  </div>
+                </form>
+              ) : step === "login" ? (
+                <form
+                  className="grid gap-5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void requestCode("login");
+                  }}
                 >
-                  Last Name
-                  <input
-                    id="last-name"
-                    value={registrationForm.lastName}
-                    onChange={(event) =>
-                      setRegistrationForm((value) => ({
-                        ...value,
-                        lastName: event.target.value,
-                      }))
-                    }
-                    className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-base font-semibold outline-none transition focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                    autoComplete="family-name"
-                    placeholder="Njoya"
+                  <StepHeading title="Welcome back" text="Sign in with the email on your Cophinus account. No password needed." />
+                  <Field
+                    id="login-email"
+                    label="Email"
+                    type="email"
+                    value={loginEmail}
+                    onChange={(event) => setLoginEmail(event.target.value)}
+                    autoComplete="email"
+                    placeholder="amina@example.com"
                     required
                   />
-                </label>
-              </div>
-              <label
-                className="grid gap-2 text-sm font-bold text-[var(--dark)]"
-                htmlFor="register-email"
-              >
-                Email
-                <input
-                  id="register-email"
-                  type="email"
-                  value={registrationForm.email}
-                  onChange={(event) =>
-                    setRegistrationForm((value) => ({
-                      ...value,
-                      email: event.target.value,
-                    }))
-                  }
-                  className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-base font-semibold outline-none transition focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                  autoComplete="email"
-                  placeholder="amina@example.com"
-                  required
-                />
-              </label>
-              <label
-                className="grid gap-2 text-sm font-bold text-[var(--dark)]"
-                htmlFor="phone"
-              >
-                Phone Number
-                <input
-                  id="phone"
-                  value={registrationForm.phone}
-                  onChange={(event) =>
-                    setRegistrationForm((value) => ({
-                      ...value,
-                      phone: event.target.value,
-                    }))
-                  }
-                  className="h-12 w-full min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white px-4 text-base font-semibold outline-none transition focus:border-[var(--green-primary)] focus:ring-4 focus:ring-[var(--green-light)]"
-                  autoComplete="tel"
-                  placeholder="+237650000001"
-                  required
-                />
-              </label>
-              <button
-                type="submit"
-                disabled={
-                  loadingAction === "request" ||
-                  registrationForm.firstName.trim().length === 0 ||
-                  registrationForm.lastName.trim().length === 0 ||
-                  registrationForm.email.trim().length === 0 ||
-                  registrationForm.phone.trim().length === 0
-                }
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white transition hover:bg-[var(--green-dark)] disabled:cursor-not-allowed disabled:bg-[var(--gray-border)] disabled:text-[var(--text-secondary)]"
-              >
-                {loadingAction === "request" ? (
-                  <Loader2
-                    aria-hidden="true"
-                    className="animate-spin"
-                    size={18}
+                  <Button type="submit" size="lg" disabled={loadingAction === "request" || loginEmail.trim().length === 0}>
+                    {loadingAction === "request" ? <Spinner /> : <Mail size={18} aria-hidden="true" />}
+                    Email me a code
+                  </Button>
+                  {error ? (
+                    <p className="text-sm text-ink-600">
+                      New here?{" "}
+                      <button type="button" className="font-semibold text-forest-800 hover:underline" onClick={() => changeMode("register")}>
+                        Create an account
+                      </button>
+                    </p>
+                  ) : null}
+                </form>
+              ) : (
+                <form
+                  className="grid gap-5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void requestCode("register");
+                  }}
+                >
+                  <StepHeading title="Join Cophinus" text="Tell us who to cook for. We'll verify your email with a one-time code." />
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field
+                      id="first-name"
+                      label="First name"
+                      value={registrationForm.firstName}
+                      onChange={(event) => setRegistrationForm((value) => ({ ...value, firstName: event.target.value }))}
+                      autoComplete="given-name"
+                      placeholder="Amina"
+                      required
+                    />
+                    <Field
+                      id="last-name"
+                      label="Last name"
+                      value={registrationForm.lastName}
+                      onChange={(event) => setRegistrationForm((value) => ({ ...value, lastName: event.target.value }))}
+                      autoComplete="family-name"
+                      placeholder="Njoya"
+                      required
+                    />
+                  </div>
+                  <Field
+                    id="register-email"
+                    label="Email"
+                    type="email"
+                    value={registrationForm.email}
+                    onChange={(event) => setRegistrationForm((value) => ({ ...value, email: event.target.value }))}
+                    autoComplete="email"
+                    placeholder="amina@example.com"
+                    required
                   />
-                ) : (
-                  <UserPlus aria-hidden="true" size={18} />
-                )}
-                Create Account and Send OTP
-              </button>
-            </form>
-          )}
+                  <Field
+                    id="phone"
+                    label="Phone number"
+                    type="tel"
+                    value={registrationForm.phone}
+                    onChange={(event) => setRegistrationForm((value) => ({ ...value, phone: event.target.value }))}
+                    autoComplete="tel"
+                    placeholder="+237 650 000 001"
+                    required
+                  />
+                  <Button type="submit" size="lg" disabled={loadingAction === "request" || !registrationReady}>
+                    {loadingAction === "request" ? <Spinner /> : <UserPlus size={18} aria-hidden="true" />}
+                    Create account
+                  </Button>
+                </form>
+              )}
+            </motion.div>
+          </AnimatePresence>
 
-          <div className="mt-5 min-h-7" aria-live="polite">
-            {error ? (
-              <p className="text-sm font-bold text-red-700">{error}</p>
-            ) : null}
-            {error && mode === "login" && !otpRequest ? (
-              <button
-                type="button"
-                onClick={() => changeMode("register")}
-                className="mt-3 inline-flex h-10 items-center justify-center gap-2 rounded-chopdrop border border-[var(--green-primary)] px-4 text-sm font-extrabold text-[var(--green-primary)]"
-              >
-                <UserPlus aria-hidden="true" size={16} />
-                Create Account
-              </button>
-            ) : null}
-            {notice ? (
-              <p className="text-sm font-bold text-[var(--green-primary)]">
-                {notice}
-              </p>
-            ) : null}
+          <div className="mt-4 min-h-6" aria-live="polite">
+            {error ? <p className="text-sm font-semibold text-tomato-600">{error}</p> : null}
           </div>
         </div>
-
-        <aside className="h-fit min-w-0 rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-chopdrop">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-chopdrop bg-[var(--green-light)] text-[var(--green-primary)]">
-              <CheckCircle2 aria-hidden="true" size={21} />
-            </span>
-            <div>
-              <h2 className="text-lg font-extrabold tracking-normal">
-                Customer account
-              </h2>
-              <p className="text-sm font-semibold text-[var(--text-secondary)]">
-                {isAuthenticated ? "Authenticated" : "Not signed in"}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-3 text-sm">
-            <InfoRow label="Email" value={user?.email ?? "-"} />
-            <InfoRow label="Role" value={user?.role ?? "-"} />
-            <InfoRow label="Status" value={user?.status ?? "-"} />
-            <InfoRow
-              label="Destination"
-              value={redirectTo ?? customerRoutes.dashboard}
-            />
-          </div>
-
-          <div className="mt-6 grid gap-3">
-            <Link
-              to={customerRoutes.dashboard}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-chopdrop border border-[var(--gray-border)] px-4 text-sm font-extrabold"
-            >
-              <UserRound aria-hidden="true" size={17} />
-              Account Dashboard
-            </Link>
-            <Link
-              to={customerRoutes.profile}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-chopdrop border border-[var(--gray-border)] px-4 text-sm font-extrabold"
-            >
-              <ShieldCheck aria-hidden="true" size={17} />
-              Customer Profile
-            </Link>
-          </div>
-
-          <div className="mt-6 rounded-chopdrop bg-[var(--green-light)] p-4">
-            <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--green-primary)]">
-              <Phone aria-hidden="true" size={16} />
-              Passwordless by email OTP
-            </p>
-            <p className="mt-2 text-sm font-semibold leading-6 text-[var(--text-secondary)]">
-              New customers register first. Returning customers log in with an
-              already registered email.
-            </p>
-          </div>
-        </aside>
       </section>
     </PublicPageLayout>
   );
 }
 
-function AuthenticatedPanel({
-  accountHref,
-  email,
-}: {
-  accountHref: string;
-  email: string;
-}): ReactElement {
+function BrandPanel({ isCheckout }: { isCheckout: boolean }): ReactElement {
   return (
-    <div className="rounded-chopdrop border border-[var(--gray-border)] bg-[var(--green-light)] p-4">
-      <p className="break-all text-sm font-extrabold text-[var(--green-primary)]">
-        Signed in as {email}
-      </p>
-      <Link
-        to={accountHref}
-        className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
-      >
-        Continue
-        <ArrowRight aria-hidden="true" size={17} />
-      </Link>
-    </div>
-  );
-}
-
-function LoadingPanelInline(): ReactElement {
-  return (
-    <div className="mb-5 flex items-center gap-3 rounded-chopdrop border border-[var(--gray-border)] bg-[var(--gray-light)] p-4 text-sm font-extrabold text-[var(--text-secondary)]">
-      <Loader2
-        aria-hidden="true"
-        className="animate-spin text-[var(--green-primary)]"
-        size={17}
+    <motion.aside
+      className="relative hidden min-h-[520px] flex-col justify-between overflow-hidden rounded-stage bg-forest-900 p-8 text-leaf-50 lg:flex"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.8, ease: easeOutExpo }}
+    >
+      <div className="relative z-10">
+        <h2 className="text-display-md font-extrabold">
+          {isCheckout ? "Sign in and your basket is waiting at checkout." : "Home cooking from kitchens near you."}
+        </h2>
+        <ul className="mt-6 grid gap-3 text-leaf-50/85">
+          <li className="flex items-center gap-3">
+            <ShieldCheck size={18} className="shrink-0 text-leaf-500" aria-hidden="true" />
+            No password: a fresh code by email each time
+          </li>
+          <li className="flex items-center gap-3">
+            <ShieldCheck size={18} className="shrink-0 text-leaf-500" aria-hidden="true" />
+            Pay cash when your food arrives
+          </li>
+        </ul>
+      </div>
+      <motion.img
+        src={tote}
+        alt=""
+        className="pointer-events-none absolute -bottom-10 -right-10 w-[78%] max-w-sm drop-shadow-2xl"
+        initial={{ y: 40, rotate: 6, opacity: 0 }}
+        animate={{ y: 0, rotate: -4, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 120, damping: 14, delay: 0.2 }}
       />
-      Checking session
+      <ToghuBand className="absolute inset-x-0 bottom-0 opacity-60" height={20} />
+      <Link to={publicRoutes.home} className="relative z-10 w-fit text-sm font-semibold text-leaf-50/80 hover:text-white">
+        ← Back to home
+      </Link>
+    </motion.aside>
+  );
+}
+
+function StepHeading({ title, text }: { title: string; text: ReactElement | string }): ReactElement {
+  return (
+    <div>
+      <h1 className="text-display-md font-extrabold text-ink-900">{title}</h1>
+      <p className="mt-2 text-ink-600">{text}</p>
     </div>
   );
 }
 
-function InfoRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}): ReactElement {
+function Field({ id, label, ...props }: InputHTMLAttributes<HTMLInputElement> & { id: string; label: string }): ReactElement {
   return (
-    <div className="flex min-h-10 items-center justify-between gap-3 border-b border-[var(--gray-border)] pb-3">
-      <span className="font-bold text-[var(--text-secondary)]">{label}</span>
-      <span className="break-all text-right font-extrabold text-[var(--dark)]">
-        {value}
-      </span>
-    </div>
+    <label htmlFor={id} className="grid gap-2 text-sm font-semibold text-ink-900">
+      {label}
+      <input
+        id={id}
+        className="h-12 w-full min-w-0 rounded-control border-2 border-line bg-leaf-50 px-4 text-base text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-forest-800 focus:bg-white"
+        {...props}
+      />
+    </label>
   );
+}
+
+function Spinner(): ReactElement {
+  return <Loader2 size={18} className="animate-spin" aria-hidden="true" />;
 }
 
 function secondsUntil(isoDate: string, now: number): number {
@@ -687,25 +414,28 @@ function secondsUntil(isoDate: string, now: number): number {
 }
 
 function formatSeconds(seconds: number): string {
-  const minutes = Math.floor(seconds / 60)
-    .toString()
-    .padStart(1, "0");
+  const minutes = Math.floor(seconds / 60);
   const remainingSeconds = Math.floor(seconds % 60)
     .toString()
     .padStart(2, "0");
-
   return `${minutes}:${remainingSeconds}`;
 }
 
+/**
+ * Only same-origin paths are allowed. Browsers treat a backslash like a slash,
+ * so "/\evil.com" would become the protocol-relative "//evil.com"; reject both,
+ * plus control characters, and never bounce back to the auth page itself.
+ */
 function getSafeRedirect(value: string | null): string | null {
   if (
     !value ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
+    value.includes("\\") ||
+    [...value].some((char) => char.charCodeAt(0) < 0x20) ||
     value.startsWith(publicRoutes.auth)
   ) {
     return null;
   }
-
   return value;
 }

@@ -1,0 +1,127 @@
+# Sprint R4: Ready to Trade
+
+Status: In progress. Started: 2026-12-01.
+
+Goal: close every V1 gap so a real kitchen can join, build its menu, take orders and get
+paid (cash or Mobile Money), while admins can see and govern the whole platform, and the
+backend is ready to run as several instances behind a load balancer.
+
+Built one step at a time. Each step ends with tests passing and a "How to test it" section
+for the client before the next step starts.
+
+## Client direction carried into this sprint
+
+- Build in small steps and explain how to test each one.
+- OTP codes stay visible on screen in development (`EMAIL_DELIVERY_MODE=console`). Real
+  email delivery is switched on with SMTP settings before launch; no code change needed.
+- Two payment methods only: **Cash on Delivery** and **Mobile Money (manual)**. The customer
+  enters their MoMo number and pays by MoMo; nobody's money moves through Cophinus code.
+  No payment-provider API integration until the client has learned payment security and
+  approves it (V2).
+- The platform must scale: caching, a load balancer in front of several API instances, and
+  rate limiting that still works when there is more than one instance.
+
+## Starting point (end of R3)
+
+| Area | State |
+|---|---|
+| Customer sign-up, sign-in, profile, addresses | Done |
+| Browse, cart, checkout (COD), order tracking, cancel | Done |
+| Vendor application, admin approve/reject | Done |
+| Vendor order board, open/close, dish on/off | Done |
+| Vendor menu editor | **Missing**: a newly approved kitchen has an empty menu and no way to fill it |
+| Dish photos | **Missing**: photos exist only in seed data |
+| Mobile Money | **Missing**: only `CASH_ON_DELIVERY` exists in the database |
+| Applicant emails | **Missing**: applicants are not told they were approved or rejected |
+| Admin oversight | **Missing**: no view of all orders, customers or the audit log |
+| Scale | One global in-memory rate limit; no caching, no proxy awareness, no LB setup |
+
+## Steps
+
+### Step 1: Vendor menu editor
+- API (`/vendor/menu`, restaurant always taken from the vendor's token):
+  - sections: create, rename, reorder, remove (only when empty);
+  - dishes: create, edit name / description / price / section, remove (soft delete, so
+    past orders keep their history).
+- Every write is validated, scoped to the vendor's own restaurant, and audited.
+- `/vendor/menu` page: add/edit dish drawer, add/rename/remove sections, availability switch kept.
+- Tests: create/edit/remove, other kitchen's dish or section → 404, bad price → 400,
+  removing a section that still has dishes → 409, removed dish disappears from the public menu.
+
+### Step 2: Dish photos
+- Upload endpoint for vendors (JPEG/PNG/WebP only, size limit, type checked from the file
+  bytes rather than the name, re-encoded to WebP).
+- A storage interface: local disk in development, S3-compatible object storage in production
+  (local disk does not work behind a load balancer, because each instance has its own disk).
+- Photo picker in the dish drawer.
+
+### Step 3: Mobile Money (manual) + Cash on Delivery
+- Migration: payment method `MOBILE_MONEY` with the network (MTN / Orange) and the customer's
+  MoMo number, payment states for "waiting for confirmation" / "confirmed" / "not received".
+- Checkout: choose Cash on Delivery or Mobile Money; Mobile Money asks for the network and
+  number (validated Cameroon MTN/Orange formats) and shows who to pay and the order reference.
+- The kitchen confirms "payment received" (or "not received") before cooking; audited.
+- **Decision needed before this step:** who receives the MoMo payment, the restaurant's own
+  MoMo number or a Cophinus number? This changes the checkout screen and the vendor settings.
+
+### Step 4: Applicant and order emails
+- Email the applicant on approval (how to sign in) and on rejection (with the reason).
+- Uses the existing email service, so in development the email is printed in the backend log.
+
+### Step 5: Admin oversight
+- Admin pages for all orders (filter by status, restaurant, date), customers (suspend /
+  reactivate), and the audit log (filter by actor, action, date). Read-only except suspend.
+- Tests: only ADMIN / SUPER_ADMIN can reach them; suspended users are signed out.
+
+### Step 6: Scale: caching, rate limiting, load balancer
+- `trust proxy` set correctly so client IPs are real behind the load balancer.
+- Rate limits per route (strict on OTP and sign-in, looser on browsing), backed by a shared
+  store (Redis) when `REDIS_URL` is set so all instances count together; in-memory otherwise.
+- Caching for public browsing (restaurants, menus, categories): short-lived cache in Redis or
+  memory, `Cache-Control` / `ETag` headers, and cache cleared when a vendor edits the menu.
+- Graceful shutdown and a readiness check the load balancer can use.
+- `docker-compose` with Nginx load balancing 2 API instances + PostgreSQL + Redis, and
+  `docs/ARCHITECTURE.md` updated with the scaled design.
+
+### Step 7: Launch readiness
+- Full regression test pass, updated `docs/TESTING_GUIDE.md`, `[CLIENT NAME]` placeholders
+  resolved, changelog entry.
+
+## Out of scope (unchanged)
+
+Payment-provider APIs (MTN MoMo API, Orange Money API), riders, live GPS, multi-restaurant
+carts, reviews and promotions.
+
+## Progress
+
+| Step | Status |
+|---|---|
+| 1. Vendor menu editor | Done: API, page, 9 tests, browser-checked |
+| 2. Dish photos | Not started |
+| 3. Mobile Money + COD | Not started (needs decision) |
+| 4. Applicant emails | Not started |
+| 5. Admin oversight | Not started |
+| 6. Scale | Not started |
+| 7. Launch readiness | Not started |
+
+## How to test
+
+### Step 1: Vendor menu editor
+1. Start the app (backend on :4000, frontend on :5173).
+2. Open http://localhost:5173/staff/login and sign in with `mamarose.vendor@chopdrop.test`.
+   In development the code appears on screen ("Dev code"); press **Fill it in**, then **Sign in**.
+3. Click **Menu** in the top bar.
+4. Add a dish: click **Add a dish to Grills**, enter a name, price `1500`, a description,
+   then **Add to menu**. It appears under Grills.
+5. Check the price rule: try price `20`; the form refuses it (minimum 50 XAF).
+6. Check customers see it: open http://localhost:5173/restaurants/mama-rose-kitchen in another
+   tab; the dish is under Grills.
+7. Edit it: click the dish, change the price to `1800`, **Save changes**. Refresh the customer tab.
+8. Sections: **New section** → "Specials"; use the arrows to move it up and down; the pencil
+   renames it; the bin removes it (greyed out while the section still has dishes).
+9. Remove the dish: open it → **Remove dish** → **Yes, remove**. It disappears from the
+   customer page too.
+10. Empty menu (new kitchen): approve a new vendor application as `superadmin@chopdrop.test`
+    at `/admin/vendors`, sign in as that vendor, open **Menu**: you get "Start your menu"
+    with suggested section names.
+11. Automated: `npm test` in `ChopDrop-Backend` (77 tests, including 9 for the menu editor).

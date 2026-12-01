@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { Toaster } from "sonner";
 
+import { OpeningScene } from "./components/brand/OpeningScene";
 import { MotionProvider } from "./components/motion/primitives";
 import { AuthProvider } from "./lib/auth/AuthContext";
 import { GuestCartProvider } from "./lib/cart/GuestCartContext";
@@ -12,6 +13,7 @@ export function App(): ReactElement {
       <AuthProvider>
         <GuestCartProvider>
           <AppRouter />
+          <OpeningScene />
           <Toaster
             position="bottom-center"
             toastOptions={{

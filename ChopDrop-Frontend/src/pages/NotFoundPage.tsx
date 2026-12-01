@@ -1,22 +1,32 @@
 import type { ReactElement } from "react";
-import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ShoppingBasket } from "lucide-react";
 
+import { PublicPageLayout } from "../components/layout/PublicPageLayout";
+import { ButtonLink } from "../components/ui/Button";
 import { publicRoutes } from "../routes/routes";
 
 export function NotFoundPage(): ReactElement {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--gray-light)] px-5 text-[var(--dark)]">
-      <section className="max-w-md rounded-chopdrop border border-[var(--gray-border)] bg-[var(--white)] p-8 text-center shadow-chopdrop">
-        <p className="text-sm font-bold uppercase tracking-normal text-[var(--green-primary)]">404</p>
-        <h1 className="mt-3 text-3xl font-extrabold tracking-normal">Page not found</h1>
-        <p className="mt-4 leading-7 text-[var(--text-secondary)]">This page is not available in Cophinus.</p>
-        <Link
-          to={publicRoutes.home}
-          className="mt-6 inline-flex rounded-chopdrop bg-[var(--green-primary)] px-5 py-3 text-sm font-bold text-[var(--white)]"
+    <PublicPageLayout>
+      <section className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center">
+        <motion.span
+          className="flex h-24 w-24 items-center justify-center rounded-full bg-leaf-100 text-forest-800"
+          initial={{ y: -80, rotate: -25, opacity: 0 }}
+          animate={{ y: 0, rotate: 12, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 220, damping: 9 }}
         >
-          Return Home
-        </Link>
+          <ShoppingBasket size={44} aria-hidden="true" />
+        </motion.span>
+        <h1 className="mt-8 text-display-lg font-extrabold text-ink-900">This basket is empty.</h1>
+        <p className="mt-4 text-lg text-ink-600">The page you were looking for isn't here. It may have moved, or the link is old.</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <ButtonLink to={publicRoutes.restaurants}>Find food near me</ButtonLink>
+          <ButtonLink to={publicRoutes.home} variant="ghost">
+            Go to the homepage
+          </ButtonLink>
+        </div>
       </section>
-    </main>
+    </PublicPageLayout>
   );
 }

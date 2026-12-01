@@ -465,6 +465,123 @@ export async function verifyLoginOtp(
   }
 }
 
+const staffRoles: readonly UserRole[] = ["VENDOR", "ADMIN", "SUPER_ADMIN"];
+
+export type StaffOtpRequestResult = {
+  email: string;
+  expiresInMinutes: number;
+  resendAfterSeconds: number;
+  /** Non-production only, and only when a code was really issued. */
+  developmentOtp?: string;
+};
+
+function isEligibleStaff(user: AuthenticatedUser | null): user is AuthenticatedUser {
+  return Boolean(user && staffRoles.includes(user.role) && user.status === "ACTIVE" && user.emailVerifiedAt);
+}
+
+/**
+ * Staff sign-in, step 1. The response is identical whether or not the email
+ * belongs to an active staff account, and a resend inside the cooldown is
+ * answered the same way, so the endpoint cannot be used to discover who
+ * works on the platform. Only real staff receive an email.
+ */
+export async function requestStaffLoginOtp(input: { email: string }): Promise<StaffOtpRequestResult> {
+  const email = normalizeEmail(input.email);
+  const generic: StaffOtpRequestResult = {
+    email,
+    expiresInMinutes: config.otpExpiryMinutes,
+    resendAfterSeconds: config.otpResendCooldownSeconds,
+  };
+  const user = await findAuthenticatedUserByEmail(email);
+
+  if (!isEligibleStaff(user)) {
+    logger.info({ code: "STAFF_OTP_REQUEST_IGNORED" }, "Staff sign-in requested for an ineligible email");
+    return generic;
+  }
+
+  let challenge: CreatedOtpChallenge;
+  try {
+    challenge = await createOtpChallenge(email, "ADMIN_LOGIN");
+  } catch (error) {
+    if (error instanceof AppError && error.code === "OTP_RESEND_COOLDOWN") {
+      return generic;
+    }
+    throw error;
+  }
+
+  try {
+    await deliverOtpChallenge(challenge);
+  } catch (error) {
+    await invalidateChallengeById(challenge.challengeId);
+    throw error;
+  }
+
+  return config.isProduction ? generic : { ...generic, developmentOtp: challenge.otp };
+}
+
+/**
+ * Staff sign-in, step 2. Every failure (no account, wrong role, no code,
+ * wrong code, expired code) returns the same 401 so the answer reveals
+ * nothing beyond "that did not work". Wrong guesses still count against
+ * the code's attempt limit.
+ */
+export async function verifyStaffLoginOtp(
+  input: { email: string; otp: string },
+  auditContext: AuditContext = {},
+): Promise<AuthSessionResult> {
+  const email = normalizeEmail(input.email);
+  const now = new Date();
+  const genericFailure = new AppError(401, "STAFF_SIGN_IN_FAILED", "That code is not valid. Request a new one and try again.");
+  const client = await getDatabasePool().connect();
+  let completed = false;
+
+  try {
+    await client.query("begin");
+    const verification = await verifyAndConsumeOtpChallenge(client, email, "ADMIN_LOGIN", input.otp, now);
+
+    if (!verification.ok) {
+      if (verification.shouldCommit) {
+        await client.query("commit");
+        completed = true;
+      }
+      throw genericFailure;
+    }
+
+    const user = await findAuthenticatedUserByEmail(email, client);
+    if (!isEligibleStaff(user)) {
+      // The code was valid but the account changed since it was issued (suspended, role removed).
+      await client.query("commit");
+      completed = true;
+      throw genericFailure;
+    }
+
+    const session = await createSessionForUser(client, user, now);
+    await recordAuditLog(
+      {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: "AUTH_STAFF_LOGIN",
+        entityType: "users",
+        entityId: user.id,
+        ipAddress: auditContext.ipAddress,
+        userAgent: auditContext.userAgent,
+        metadata: { method: "EMAIL_OTP", role: user.role },
+      },
+      client,
+    );
+    await client.query("commit");
+    completed = true;
+    return session;
+  } catch (error) {
+    if (!completed) {
+      await client.query("rollback");
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function refreshSession(
   refreshToken: string,
   auditContext: AuditContext = {},

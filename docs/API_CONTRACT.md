@@ -409,10 +409,78 @@ Error:
 - Success Status: `200`.
 - Errors: `401`, `403`, `404`.
 
+### POST /api/v1/orders/:id/cancel
+
+- Purpose: customer cancels their own order before the kitchen accepts it.
+- Actor: authenticated customer.
+- Authentication: bearer access token.
+- Authorization: `CUSTOMER` role.
+- Request Body: `{ "reason"?: string (max 300) }`. Unknown fields are rejected, so a client cannot choose the target status.
+- Ownership: the order is loaded only through the caller's customer profile; anyone else's order returns `404`, never `403`.
+- Success Status: `200`, with the updated order (same shape as `GET /api/v1/orders/:id`).
+- Errors: `401`, `403`, `404 ORDER_NOT_FOUND`, `409 ORDER_TRANSITION_NOT_ALLOWED` (status is no longer `PLACED`), `422` validation failure.
+- Domain Action: in one transaction, locks the order row (`SELECT ... FOR UPDATE`), checks the state machine, sets `CANCELLED` with `cancelled_at` and reason, writes a status-history row, marks the COD payment `NOT_COLLECTED`, and records an `ORDER_CANCELLED` audit log.
+- Concurrency: two simultaneous cancels (or a cancel racing a vendor accept) are serialised by the row lock; exactly one succeeds and the other gets `409`.
+
+## Staff Sign-in (Sprint R3)
+
+### POST /api/v1/auth/staff/otp/request
+
+- Body: `{ "email": string }`.
+- Success: always `202` with `{ email, expiresInMinutes, resendAfterSeconds }` (plus `developmentOtp` outside production when a code was really issued).
+- Only ACTIVE, email-verified VENDOR / ADMIN / SUPER_ADMIN accounts receive a code. Unknown emails, customers and requests inside the resend cooldown get the same response, so the endpoint cannot be used to enumerate staff.
+
+### POST /api/v1/auth/staff/otp/verify
+
+- Body: `{ "email": string, "otp": "6 digits" }`.
+- Success: `200`, same session shape as customer login, refresh cookie set, `AUTH_STAFF_LOGIN` audit log.
+- Errors: any failure is `401 STAFF_SIGN_IN_FAILED`. Wrong codes still count toward the attempt limit.
+
+## Vendor Operations (Sprint R3)
+
+All routes require a bearer token for an APPROVED vendor. The restaurant is always the vendor's own, taken from the token; anything outside it returns `404`.
+
+| Method and path | Body | Notes |
+|---|---|---|
+| `GET /api/v1/vendor/restaurant` | none | Name, platform status, open/closed. |
+| `PATCH /api/v1/vendor/restaurant/status` | `{ operationalStatus: "OPEN" \| "CLOSED" }` | `409 RESTAURANT_NOT_APPROVED` when opening a restaurant still under review. Audited. |
+| `GET /api/v1/vendor/orders` | none | Active orders plus those finished in the last 24 h, oldest first, with items and customer contact. |
+| `POST /api/v1/vendor/orders/:id/{command}` | `{}` (reject: `{ reason }`, 3–300 chars) | Commands: `accept`, `reject`, `start-preparing`, `mark-ready`, `dispatch`, `mark-delivered`, `mark-picked-up`, `complete`. Uses the shared transition service: row lock, state machine (`409 ORDER_TRANSITION_NOT_ALLOWED`), history, cash state (collected on delivered/picked up, not collected on reject), audit. `mark-ready` becomes `READY_FOR_DELIVERY` or `READY_FOR_PICKUP` by fulfilment type. Extra body fields are `422`. |
+| `GET /api/v1/vendor/menu` | none | `{ sections: [{ id, name, sortOrder, dishCount }], items: [{ id, name, description, priceXaf, imageUrl, isAvailable, sectionId, categoryName }] }`. Removed dishes and sections are left out. |
+| `PATCH /api/v1/vendor/menu/items/:id/availability` | `{ isAvailable: boolean }` | `404` for dishes on another menu. Audited. |
+
+### Menu editor (Sprint R4 step 1)
+
+Same guard as above (approved vendor; restaurant from the token). Every write locks the
+restaurant row, is audited, and treats another kitchen's section or dish as `404`. Unknown
+body fields are rejected (`422`). Removals are soft: the row is marked inactive, so past
+orders keep their history and the dish leaves the public menu and checkout at once.
+
+| Route | Body | Notes |
+|---|---|---|
+| `POST /api/v1/vendor/menu/sections` | `{ name }` (2–120 chars) | `201 { section }`. `409 MENU_SECTION_EXISTS` for a duplicate name (case-insensitive). Re-creating a removed section's name brings it back. |
+| `PATCH /api/v1/vendor/menu/sections/:id` | `{ name }` | Rename. Same duplicate rule. |
+| `PUT /api/v1/vendor/menu/sections/order` | `{ sectionIds: uuid[] }` | Must list every active section exactly once, else `409 MENU_SECTIONS_CHANGED`. |
+| `DELETE /api/v1/vendor/menu/sections/:id` | none | `204`. `409 MENU_SECTION_NOT_EMPTY` while it still has dishes. |
+| `POST /api/v1/vendor/menu/items` | `{ sectionId, name, description?, priceXaf, isAvailable? }` | `201 { item }`. Price: whole XAF, 50 to 1,000,000. Description up to 500 chars. |
+| `PATCH /api/v1/vendor/menu/items/:id` | any of `{ sectionId, name, description, priceXaf }` | The slug is kept on rename so shared links keep working. Price changes are audited with from/to. |
+| `DELETE /api/v1/vendor/menu/items/:id` | none | `204`. Soft delete; also switches the dish off. |
+
+## Admin Review (Sprint R3)
+
+All routes require ADMIN or SUPER_ADMIN.
+
+| Method and path | Body | Notes |
+|---|---|---|
+| `GET /api/v1/admin/vendor-applications?status=PENDING\|APPROVED\|REJECTED` | none | Defaults to `PENDING`. |
+| `POST /api/v1/admin/vendor-applications/:id/approve` | `{}` | One locked transaction: creates the VENDOR user (email verified), an APPROVED vendor profile, a CLOSED + PENDING_REVIEW restaurant, marks the application APPROVED, writes an audit log. `409` if already reviewed, if the applicant email is unverified, or if the email already has an account. |
+| `POST /api/v1/admin/vendor-applications/:id/reject` | `{ reason }` (3–500 chars) | `409` if already reviewed. Audited. |
+| `GET /api/v1/admin/restaurants/pending` | none | Restaurants with `PENDING_REVIEW`. |
+| `POST /api/v1/admin/restaurants/:id/approve` | `{}` | `PENDING_REVIEW` → `APPROVED`. The vendor still decides when to open. Audited. |
+
 ## Remaining Planned Route Families
 
 - `/api/v1/cart`
-- `/api/v1/vendor`
-- `/api/v1/admin`
+- `/api/v1/admin` orders, customers and audit log views
 
 Remaining route families are not implemented yet.

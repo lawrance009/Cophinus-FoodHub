@@ -42,5 +42,12 @@ export const orderParamsSchema = z
   })
   .strict();
 
+export const cancelOrderBodySchema = z
+  .object({
+    reason: optionalText(300)
+  })
+  .strict();
+
 export type CreateOrderBody = z.infer<typeof createOrderBodySchema>;
 export type OrderParams = z.infer<typeof orderParamsSchema>;
+export type CancelOrderBody = z.infer<typeof cancelOrderBodySchema>;

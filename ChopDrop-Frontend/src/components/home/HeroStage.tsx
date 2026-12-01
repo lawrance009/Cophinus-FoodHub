@@ -95,23 +95,6 @@ export function HeroStage({ meals }: { meals: MenuItemSummary[] }): ReactElement
                   width={260}
                   height={260}
                 />
-                <motion.span
-                  className="absolute -right-[18%] -top-[6%] block w-max max-w-[160px] sm:-right-[38%] sm:top-[8%] sm:max-w-[220px] origin-left rounded-control bg-pepper-400 px-3.5 py-2 text-left text-ink-900 shadow-lift"
-                  initial={{ scale: 0, rotate: -12 }}
-                  animate={{ scale: 1, rotate: 4 }}
-                  transition={{ type: "spring", stiffness: 420, damping: 16, delay: 0.55 }}
-                >
-                  <span className="block font-display text-lg font-bold leading-tight">{current.name}</span>
-                  <span className="block text-sm font-semibold">{formatXaf(current.priceXaf)}</span>
-                </motion.span>
-                <motion.span
-                  className="absolute -left-[16%] bottom-[2%] block w-max max-w-[170px] sm:-left-[30%] sm:max-w-[200px] rounded-control bg-white px-3 py-1.5 text-sm font-semibold text-ink-600 shadow-lift"
-                  initial={{ opacity: 0, x: -14 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.75, duration: 0.5 }}
-                >
-                  {current.restaurantName}
-                </motion.span>
               </Link>
             </motion.div>
           ) : null}

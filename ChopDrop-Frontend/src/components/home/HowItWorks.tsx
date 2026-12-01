@@ -44,9 +44,6 @@ export function HowItWorks(): ReactElement {
             <Reveal as="li" key={step.title} delay={index * 0.08} className="relative flex gap-5 md:block">
               <span className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-forest-800 text-leaf-50 ring-8 ring-leaf-50">
                 <step.icon size={24} aria-hidden="true" />
-                <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-pepper-400 text-xs font-extrabold text-ink-900">
-                  {index + 1}
-                </span>
               </span>
               <div className="md:mt-6">
                 <h3 className="text-2xl font-bold text-ink-900">{step.title}</h3>

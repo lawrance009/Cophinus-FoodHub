@@ -81,7 +81,7 @@ export function MealCard({ meal, showRestaurant = true }: { meal: MenuItemSummar
           </Link>
           {showRestaurant ? <p className="mt-0.5 truncate text-sm text-ink-600">{meal.restaurantName}</p> : null}
         </div>
-        <p className="shrink-0 rounded-tag bg-pepper-100 px-2 py-1 text-sm font-bold tabular-nums text-ink-900">
+        <p className="shrink-0 font-display text-lg font-bold tabular-nums text-forest-800">
           {formatXaf(meal.priceXaf)}
         </p>
       </div>

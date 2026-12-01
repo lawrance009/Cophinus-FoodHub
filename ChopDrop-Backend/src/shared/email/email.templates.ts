@@ -7,7 +7,8 @@ export type SystemEmailTemplate = {
 export type OtpEmailPurpose =
   | "LOGIN"
   | "REGISTRATION_VERIFY"
-  | "VENDOR_APPLICATION";
+  | "VENDOR_APPLICATION"
+  | "ADMIN_LOGIN";
 
 type OtpEmailTemplateInput = {
   otp: string;
@@ -30,22 +31,31 @@ export function buildOtpEmailTemplate(
 ): SystemEmailTemplate {
   const isRegistration = input.purpose === "REGISTRATION_VERIFY";
   const isVendorApplication = input.purpose === "VENDOR_APPLICATION";
-  const subject = isVendorApplication
+  const isStaff = input.purpose === "ADMIN_LOGIN";
+  const subject = isStaff
+    ? "Your Cophinus partner sign-in code"
+    : isVendorApplication
     ? "Verify your vendor application email"
     : isRegistration
       ? "Verify your Cophinus account"
       : "Your Cophinus login code";
-  const title = isVendorApplication
+  const title = isStaff
+    ? "Sign in to Cophinus for partners"
+    : isVendorApplication
     ? "Verify your vendor application email"
     : isRegistration
       ? "Verify your Cophinus account"
       : "Log in to Cophinus";
-  const intro = isVendorApplication
+  const intro = isStaff
+    ? "Use this code to sign in to your Cophinus kitchen or admin account. If you did not ask for it, you can ignore this email."
+    : isVendorApplication
     ? "Use this code to confirm you control the email address on your vendor application. This does not approve the application or sign you in."
     : isRegistration
       ? "Welcome to Cophinus. Use this code to finish creating your customer account."
       : "Use this code to log in to your Cophinus customer account.";
-  const actionLabel = isVendorApplication
+  const actionLabel = isStaff
+    ? "Complete sign-in"
+    : isVendorApplication
     ? "Verify your application email"
     : isRegistration
       ? "Finish account setup"
