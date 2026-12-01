@@ -489,6 +489,22 @@ All routes require ADMIN or SUPER_ADMIN.
 | `GET /api/v1/admin/restaurants/pending` | none | Restaurants with `PENDING_REVIEW`. |
 | `POST /api/v1/admin/restaurants/:id/approve` | `{}` | `PENDING_REVIEW` → `APPROVED`. The vendor still decides when to open. Audited. |
 
+## Admin Oversight (Sprint R4 step 5)
+
+All routes need an `ADMIN` or `SUPER_ADMIN` token. Lists return `{ items, nextCursor }`, newest first;
+pass `nextCursor` back as `cursor` for the next page. `limit` is 1 to 100 (default 30). Dates
+(`from`, `to`) are `YYYY-MM-DD` Cameroon days and are inclusive. Search text is matched literally.
+
+| Route | Query or body | Notes |
+|---|---|---|
+| `GET /api/v1/admin/orders` | `status`, `restaurantId`, `from`, `to`, `q` (order number, customer email or name, kitchen name), `cursor`, `limit` | Items: `{ id, orderNumber, status, fulfillmentType, totalXaf, paymentMethod, paymentStatus, restaurant, customer, deliveryArea, placedAt }`. |
+| `GET /api/v1/admin/orders/:id` | none | `{ order }` with `items`, `history`, `delivery`, `subtotalXaf`, `deliveryFeeXaf`, `rejectionReason`. `404 ORDER_NOT_FOUND`. |
+| `GET /api/v1/admin/customers` | `status` (`ACTIVE`, `SUSPENDED`, `DEACTIVATED`), `q` (email, name, phone), `cursor`, `limit` | Items: `{ userId, name, email, phone, status, orders, spentXaf, lastOrderAt, joinedAt }`. Spent excludes rejected and cancelled orders. |
+| `POST /api/v1/admin/users/:id/suspend` | `{ reason }` (3 to 500 chars) | Revokes every session; the next request with an old access token gets `403 ACCOUNT_NOT_ACTIVE`. A suspended vendor's open kitchen is closed. `409 CANNOT_SUSPEND_SELF`, `409 ACCOUNT_ALREADY_SUSPENDED`, `403` when an admin targets another admin (super admins only). Audited with the reason. |
+| `POST /api/v1/admin/users/:id/reactivate` | none | `409 ACCOUNT_ALREADY_ACTIVE`. Audited. |
+| `GET /api/v1/admin/audit-logs` | `action`, `entityId`, `actor` (user id or part of an email), `from`, `to`, `cursor`, `limit` | Items: `{ id, action, entityType, entityId, actor: { userId, email, role }, metadata, ipAddress, at }`. `400 INVALID_CURSOR` for a damaged cursor. |
+| `GET /api/v1/admin/audit-logs/actions` | none | `{ actions: string[] }`, every action name in the log, for the filter. |
+
 ## Remaining Planned Route Families
 
 - `/api/v1/cart`

@@ -21,7 +21,11 @@ import { RestaurantDetailPage } from "../pages/RestaurantDetailPage";
 import { RestaurantsPage } from "../pages/RestaurantsPage";
 import { VendorApplyPage } from "../pages/VendorApplyPage";
 import { StaffLoginPage } from "../pages/StaffLoginPage";
+import { AdminCustomersPage } from "../pages/admin/AdminCustomersPage";
+import { AdminOrdersPage } from "../pages/admin/AdminOrdersPage";
+import { AdminRecordPage } from "../pages/admin/AdminRecordPage";
 import { AdminReviewPage } from "../pages/admin/AdminReviewPage";
+import { AdminTodayPage } from "../pages/admin/AdminTodayPage";
 import { VendorMenuPage } from "../pages/vendor/VendorMenuPage";
 import { VendorOrdersPage } from "../pages/vendor/VendorOrdersPage";
 import { ProtectedRoute } from "./ProtectedRoute";
@@ -134,10 +138,58 @@ function AppRoutes(): ReactElement {
           }
         />
         <Route
+          path={adminRoutes.dashboard}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminTodayPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={"/admin"}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminTodayPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={adminRoutes.orders}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={adminRoutes.customers}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminCustomersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path={adminRoutes.vendors}
           element={
             <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
               <AdminReviewPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={adminRoutes.restaurants}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminReviewPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={adminRoutes.audit}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminRecordPage />
             </ProtectedRoute>
           }
         />

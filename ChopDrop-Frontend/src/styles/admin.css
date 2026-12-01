@@ -1,0 +1,60 @@
+/*
+ * The admin room ("the night market").
+ *
+ * Ground: forest night with a barely-there basket weave, two diagonal
+ * strand sets crossing at 90°, the way a woven basket reads from above.
+ */
+.admin-room {
+  background-color: var(--forest-950);
+  background-image:
+    radial-gradient(1200px 600px at 70% -10%, rgb(20 98 53 / 45%), transparent 60%),
+    repeating-linear-gradient(45deg, rgb(243 248 238 / 2.2%) 0 2px, transparent 2px 14px),
+    repeating-linear-gradient(-45deg, rgb(243 248 238 / 1.6%) 0 2px, transparent 2px 14px);
+  background-attachment: fixed;
+  color-scheme: dark;
+}
+
+.admin-room :focus-visible {
+  outline: 2px solid var(--pepper-400);
+  outline-offset: 3px;
+}
+
+/* The active-room marker: a short woven strip, over-under in two greens. */
+.weave-strip {
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, var(--pepper-400) 0 7px, var(--basket-500) 7px 10px);
+}
+
+/* Money and counts line up in columns. */
+.admin-room .tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A kitchen ticket: plain paper on the dark room, with a torn
+ * (zig-zag) top and bottom edge like a ticket off a thermal printer.
+ */
+.kitchen-ticket {
+  --tooth: 9px;
+  background: var(--leaf-50);
+  color: var(--ink-900);
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) center / 100% calc(100% - var(--tooth) * 2) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(var(--tooth) * 2) var(--tooth) repeat-x,
+    linear-gradient(#000 0 0) center / 100% calc(100% - var(--tooth) * 2) no-repeat;
+  filter: drop-shadow(0 24px 40px rgb(0 0 0 / 35%));
+}
+
+.ticket-rule {
+  border-top: 2px dashed rgb(16 36 26 / 25%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-room {
+    background-attachment: scroll;
+  }
+}

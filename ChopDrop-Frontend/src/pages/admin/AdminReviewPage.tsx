@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Loader2, Mail, MapPin, Phone } from "lucide-react";
 import { toast } from "sonner";
 
-import { StaffLayout } from "../../components/layout/StaffLayout";
+import { AdminShell, useAdmin } from "../../components/admin/AdminShell";
 import { easeOutExpo, springPop } from "../../components/motion/primitives";
 import { Button } from "../../components/ui/Button";
 import { getApiErrorMessage } from "../../lib/api/errors";
@@ -19,8 +19,6 @@ import {
   type PendingRestaurant,
   type VendorApplication,
 } from "../../lib/api/staff";
-import { useAuth } from "../../lib/auth/AuthContext";
-import { adminRoutes } from "../../routes/routes";
 
 const tabs: { status: ApplicationStatus; label: string }[] = [
   { status: "PENDING", label: "Waiting" },
@@ -29,8 +27,18 @@ const tabs: { status: ApplicationStatus; label: string }[] = [
 ];
 
 export function AdminReviewPage(): ReactElement {
-  const { accessToken } = useAuth();
-  const token = accessToken ?? "";
+  return (
+    <AdminShell
+      title="Partners"
+      intro="Approving an application creates the vendor's account and a closed kitchen. The kitchen goes public once you put it live below and the vendor opens it."
+    >
+      <ReviewRoom />
+    </AdminShell>
+  );
+}
+
+function ReviewRoom(): ReactElement {
+  const { accessToken: token, refreshOverview } = useAdmin();
   const [status, setStatus] = useState<ApplicationStatus>("PENDING");
   const [applications, setApplications] = useState<VendorApplication[] | null>(null);
   const [restaurants, setRestaurants] = useState<PendingRestaurant[]>([]);
@@ -41,10 +49,11 @@ export function AdminReviewPage(): ReactElement {
       const [apps, pending] = await Promise.all([listApplications(token, status), listPendingRestaurants(token)]);
       setApplications(apps);
       setRestaurants(pending);
+      void refreshOverview();
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     }
-  }, [token, status]);
+  }, [token, status, refreshOverview]);
 
   useEffect(() => {
     setApplications(null);
@@ -52,18 +61,12 @@ export function AdminReviewPage(): ReactElement {
   }, [load]);
 
   return (
-    <StaffLayout nav={[{ label: "Partners", to: adminRoutes.vendors }]}>
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-        <h1 className="text-display-md font-extrabold text-ink-900">New partners</h1>
-        <p className="mt-2 max-w-2xl text-ink-600">
-          Approving an application creates the vendor's account and a closed restaurant. The restaurant goes public once you approve it
-          below and the vendor opens it.
-        </p>
+      <div className="max-w-5xl">
 
         {restaurants.length > 0 ? (
           <section className="mt-8" aria-labelledby="restaurants-heading">
-            <h2 id="restaurants-heading" className="text-xl font-bold text-ink-900">
-              Restaurants waiting to go live
+            <h2 id="restaurants-heading" className="font-display text-2xl font-bold [font-stretch:85%]">
+              Kitchens ready to go live
             </h2>
             <ul className="mt-3 grid gap-3">
               <AnimatePresence initial={false}>
@@ -72,7 +75,7 @@ export function AdminReviewPage(): ReactElement {
                     key={restaurant.id}
                     layout
                     exit={{ opacity: 0, x: 60 }}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-card bg-white p-4 shadow-lift"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-card bg-leaf-50 p-4 text-ink-900"
                   >
                     <div>
                       <p className="font-bold text-ink-900">{restaurant.name}</p>
@@ -100,7 +103,7 @@ export function AdminReviewPage(): ReactElement {
           </section>
         ) : null}
 
-        <div className="mt-10 flex gap-1 rounded-full bg-white p-1 shadow-lift sm:w-fit" role="tablist" aria-label="Applications">
+        <div className="mt-10 flex gap-1 rounded-full border border-leaf-50/15 p-1 sm:w-fit" role="tablist" aria-label="Applications">
           {tabs.map((tab) => (
             <button
               key={tab.status}
@@ -109,21 +112,21 @@ export function AdminReviewPage(): ReactElement {
               aria-selected={status === tab.status}
               onClick={() => setStatus(tab.status)}
               className={`relative flex-1 rounded-full px-5 py-2 text-sm font-semibold transition-colors ${
-                status === tab.status ? "text-leaf-50" : "text-ink-600 hover:text-ink-900"
+                status === tab.status ? "text-forest-950" : "text-leaf-50/65 hover:text-leaf-50"
               }`}
             >
-              {status === tab.status ? <motion.span layoutId="admin-tab" className="absolute inset-0 rounded-full bg-forest-800" transition={springPop} /> : null}
+              {status === tab.status ? <motion.span layoutId="admin-tab" className="absolute inset-0 rounded-full bg-leaf-50" transition={springPop} /> : null}
               <span className="relative">{tab.label}</span>
             </button>
           ))}
         </div>
 
         {applications === null ? (
-          <div className="mt-10 flex justify-center text-ink-400">
+          <div className="mt-10 flex justify-center text-leaf-50/50">
             <Loader2 className="animate-spin" aria-label="Loading applications" />
           </div>
         ) : applications.length === 0 ? (
-          <p className="mt-8 text-ink-600">
+          <p className="mt-8 text-lg text-leaf-50/65">
             {status === "PENDING" ? "No applications are waiting. New ones from the Sell on Cophinus page appear here." : "Nothing here yet."}
           </p>
         ) : (
@@ -144,7 +147,6 @@ export function AdminReviewPage(): ReactElement {
           </ul>
         )}
       </div>
-    </StaffLayout>
   );
 }
 
@@ -181,7 +183,7 @@ function ApplicationCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 80, transition: { duration: 0.3 } }}
       transition={{ duration: 0.45, ease: easeOutExpo }}
-      className="rounded-card bg-white p-5 shadow-lift sm:p-6"
+      className="rounded-card bg-leaf-50 p-5 text-ink-900 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>

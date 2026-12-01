@@ -107,3 +107,14 @@ Status: In Development
 - Everything the admin or applicant typed is escaped in the HTML email.
 - 3 new template tests and email-status checks on the review routes (86 backend tests in total).
 
+### Step 5: Admin oversight and the new admin room
+- Admins can see every order (filter by stage, kitchen, dates or search), open any order as its kitchen ticket, browse customers, and read the full record of changes.
+- Admins can suspend and reactivate accounts with a written reason. Suspension signs the person out on every device at once; a suspended kitchen is closed automatically. Nobody can suspend themselves, and only a super admin can suspend another admin.
+- New API routes: `GET /admin/orders`, `GET /admin/orders/:id`, `GET /admin/customers`, `POST /admin/users/:id/suspend`, `POST /admin/users/:id/reactivate`, `GET /admin/audit-logs`, `GET /admin/audit-logs/actions`, with cursor paging. Migration 0006 adds the indexes these lists need.
+- Redesigned admin workspace ("the night market"): a dark forest room with a top rail instead of a sidebar, a finder (press `/`), and five rooms: Today, Orders, Customers, Partners and Record.
+- Today opens on the day dial: a woven 24-hour ring where every order today is a bead placed at the minute it came in, on the ring of its current stage. Pointing at a bead shows the order; choosing it opens its ticket.
+- Orders open as paper kitchen tickets with torn edges: dishes, totals, payment, customer, address and each status change with its time.
+- The Record turns the audit log into plain sentences ("superadmin suspended a customer account: ...") on a single thread, grouped by day.
+- Admins now land on Today after signing in.
+- 8 new backend tests (94 in total).
+

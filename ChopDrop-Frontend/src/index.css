@@ -1,6 +1,7 @@
 @import "@fontsource-variable/bricolage-grotesque/wdth.css";
 @import "@fontsource-variable/figtree/index.css";
 @import "./styles/tokens.css";
+@import "./styles/admin.css";
 
 @tailwind base;
 @tailwind components;

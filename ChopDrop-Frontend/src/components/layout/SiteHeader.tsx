@@ -25,7 +25,7 @@ export function SiteHeader(): ReactElement {
   const { isAuthenticated, signOut, user } = useAuth();
   // Partners land in their own workspace, not the customer account pages.
   const accountHref =
-    user?.role === "VENDOR" ? vendorRoutes.orders : user?.role === "ADMIN" || user?.role === "SUPER_ADMIN" ? adminRoutes.vendors : customerRoutes.dashboard;
+    user?.role === "VENDOR" ? vendorRoutes.orders : user?.role === "ADMIN" || user?.role === "SUPER_ADMIN" ? adminRoutes.dashboard : customerRoutes.dashboard;
   const accountLabel = user && user.role !== "CUSTOMER" ? "Workspace" : "My account";
   const { itemCount } = useGuestCart();
   const { openDrawer, cartTargetRef, landedCount } = useCartUi();

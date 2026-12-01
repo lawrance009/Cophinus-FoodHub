@@ -100,7 +100,7 @@ carts, reviews and promotions.
 | 2. Dish photos | Done: API, storage interface, photo picker, 5 tests, browser-checked |
 | 3. Mobile Money + COD | Paused: waiting for client answers (see docs/CLIENT_DECISIONS.md, section 1) |
 | 4. Applicant emails | Done: approve, reject and restaurant-live emails, admin sees delivery status, tests |
-| 5. Admin oversight | Not started |
+| 5. Admin oversight | Done: API, 8 tests, redesigned admin room (Today dial, Orders tickets, Customers, Record), browser-checked |
 | 6. Scale | Not started |
 | 7. Launch readiness | Not started |
 
@@ -152,3 +152,18 @@ carts, reviews and promotions.
 7. If SMTP is down, the approval or rejection still saves and the admin sees a warning to
    contact the person directly.
 8. Automated: `npm test` in `ChopDrop-Backend` (86 tests).
+
+### Step 5: Admin oversight
+1. Run `npm run db:migrate:tsx` in `ChopDrop-Backend` once (adds migration 0006).
+2. Sign in at http://localhost:5173/staff/login as `superadmin@chopdrop.test`. You land on **Today**.
+3. **Today:** each bead on the ring is one of today's orders, placed at the time it came in. Point at a
+   bead: the centre shows that order. Click it: the Orders room opens with its ticket.
+4. **Orders:** search an order number, filter by stage or dates, click any line to print its ticket on
+   the right. Press `/` anywhere to jump to the finder in the top bar.
+5. **Customers:** click a customer, **Suspend account**, write a reason, **Suspend and sign out**. If
+   that customer is signed in elsewhere, their next action fails and they are signed out. **Reactivate
+   account** restores them.
+6. **Record:** the suspension and reactivation appear at the top as sentences. Filter by what
+   happened, who did it, or dates. "This account's record" shows only that person's history.
+7. Check the guard: an admin cannot suspend their own account.
+8. Automated: `npm test` in `ChopDrop-Backend` (94 tests).

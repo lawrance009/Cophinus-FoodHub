@@ -17,7 +17,7 @@ import type { UserRole } from "../types/auth";
 
 function workspaceFor(role: UserRole): string {
   if (role === "VENDOR") return vendorRoutes.orders;
-  if (role === "ADMIN" || role === "SUPER_ADMIN") return adminRoutes.vendors;
+  if (role === "ADMIN" || role === "SUPER_ADMIN") return adminRoutes.dashboard;
   return publicRoutes.home;
 }
 

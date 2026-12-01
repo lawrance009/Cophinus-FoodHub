@@ -1,24 +1,15 @@
 /**
- * The admin workspace: a fixed sidebar on wide screens (a drawer on phones),
- * a slim top bar with the page title, and the page itself. The shell loads the
- * platform overview once and shares it, so the sidebar badges and the
- * dashboard read the same numbers.
+ * The admin room: "the night market".
+ *
+ * A dark forest-green back-of-house with a faint basket weave in the ground,
+ * one rail of rooms across the top (no sidebar) and a finder that jumps to any
+ * order or customer. The shell loads the platform overview once and shares
+ * it, so the rail's counts and the Today room read the same numbers.
  */
-import type { ReactElement, ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  ClipboardList,
-  FileClock,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  ScrollText,
-  Store,
-  Users,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import type { FormEvent, ReactElement, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import { LogOut, Search } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -27,7 +18,7 @@ import { getAdminOverview, type AdminOverview } from "../../lib/api/staff";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { adminRoutes, publicRoutes } from "../../routes/routes";
 import { Logo } from "../brand/Logo";
-import { easeOutExpo } from "../motion/primitives";
+import { springPop } from "../motion/primitives";
 
 type AdminContextValue = {
   accessToken: string;
@@ -43,45 +34,33 @@ export function useAdmin(): AdminContextValue {
   return value;
 }
 
-type NavItem = { label: string; to: string; icon: LucideIcon; badge?: (overview: AdminOverview) => number; soon?: boolean };
+type Room = { label: string; to: string; count?: (overview: AdminOverview) => number };
 
-const navGroups: { title: string; items: NavItem[] }[] = [
-  {
-    title: "Platform",
-    items: [{ label: "Overview", to: adminRoutes.dashboard, icon: LayoutDashboard }],
-  },
-  {
-    title: "Partners",
-    items: [
-      { label: "Applications", to: adminRoutes.vendors, icon: FileClock, badge: (o) => o.waiting.applications },
-      { label: "Restaurants", to: adminRoutes.restaurants, icon: Store, badge: (o) => o.waiting.restaurants },
-    ],
-  },
-  {
-    title: "Operations",
-    items: [
-      { label: "Orders", to: adminRoutes.orders, icon: ClipboardList, soon: true },
-      { label: "Customers", to: adminRoutes.customers, icon: Users, soon: true },
-      { label: "Audit log", to: adminRoutes.audit, icon: ScrollText, soon: true },
-    ],
-  },
+const rooms: Room[] = [
+  { label: "Today", to: adminRoutes.dashboard },
+  { label: "Orders", to: adminRoutes.orders, count: (o) => o.lateOrders },
+  { label: "Customers", to: adminRoutes.customers },
+  { label: "Partners", to: adminRoutes.vendors, count: (o) => o.waiting.applications + o.waiting.restaurants },
+  { label: "Record", to: adminRoutes.audit },
 ];
 
 export function AdminShell({
   title,
-  description,
+  intro,
   actions,
+  wide = false,
   children,
 }: {
   title: string;
-  description?: string;
+  intro?: ReactNode;
   actions?: ReactNode;
+  /** Full-bleed rooms (Today) skip the page heading. */
+  wide?: boolean;
   children: ReactNode;
 }): ReactElement {
   const { accessToken, user, signOut } = useAuth();
   const navigate = useNavigate();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const token = accessToken ?? "";
 
   const refreshOverview = useCallback(async () => {
@@ -97,148 +76,140 @@ export function AdminShell({
     void refreshOverview();
   }, [refreshOverview]);
 
+  useEffect(() => {
+    document.title = `${title} · Cophinus admin`;
+  }, [title]);
+
   async function handleSignOut(): Promise<void> {
     await signOut();
     void navigate(publicRoutes.staffLogin, { replace: true });
   }
 
-  const sidebar = (
-    <div className="flex h-full flex-col bg-forest-950 text-leaf-50">
-      <div className="flex h-16 items-center px-5">
-        <Logo variant="light" />
-      </div>
-      <nav aria-label="Admin" className="flex-1 overflow-y-auto px-3 pb-4">
-        {navGroups.map((group) => (
-          <div key={group.title} className="mt-5">
-            <p className="px-3 pb-2 text-[0.7rem] font-semibold uppercase tracking-wider text-leaf-50/40">{group.title}</p>
-            <ul className="grid gap-0.5">
-              {group.items.map((item) => (
-                <li key={item.to}>
-                  <SidebarLink item={item} overview={overview} onNavigate={() => setDrawerOpen(false)} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
-      <div className="border-t border-white/10 p-3">
-        <div className="flex items-center gap-3 rounded-control px-3 py-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf-50/10 text-sm font-bold uppercase">
-            {user?.email.charAt(0) ?? "A"}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">{user?.email}</span>
-            <span className="block text-xs text-leaf-50/50">{user?.role === "SUPER_ADMIN" ? "Super admin" : "Admin"}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-leaf-50/60 transition hover:bg-white/10 hover:text-white"
-            aria-label="Sign out"
-          >
-            <LogOut size={17} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <AdminContext.Provider value={{ accessToken: token, overview, refreshOverview }}>
-      <div className="min-h-screen bg-[#f4f6f1]">
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-white focus:px-4 focus:py-2">
+      <div className="admin-room min-h-screen text-leaf-50">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-leaf-50 focus:px-4 focus:py-2 focus:text-forest-950"
+        >
           Skip to content
         </a>
 
-        {/* Sidebar: fixed on wide screens. */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">{sidebar}</aside>
+        <header className="sticky top-0 z-40 border-b border-leaf-50/10 bg-forest-950/85 backdrop-blur-md">
+          <div className="mx-auto flex max-w-[1480px] flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-8">
+            <Logo variant="light" />
+            <nav aria-label="Admin rooms" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto [scrollbar-width:none] lg:order-none lg:w-auto lg:overflow-visible">
+              {rooms.map((room) => {
+                const count = overview && room.count ? room.count(overview) : 0;
+                return (
+                  <NavLink
+                    key={room.to}
+                    to={room.to}
+                    end
+                    className={({ isActive }) =>
+                      `relative shrink-0 px-3 py-2 font-display text-[1.05rem] font-bold tracking-[-0.01em] transition-colors [font-stretch:88%] ${
+                        isActive ? "text-leaf-50" : "text-leaf-50/55 hover:text-leaf-50"
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {room.label}
+                        {count > 0 ? (
+                          <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8892f] px-1.5 align-[2px] font-sans text-[0.7rem] font-bold text-forest-950">
+                            {count}
+                          </span>
+                        ) : null}
+                        {isActive ? (
+                          <motion.span layoutId="admin-room" className="weave-strip absolute inset-x-3 -bottom-[13px] h-[5px]" transition={springPop} />
+                        ) : null}
+                      </>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </nav>
 
-        {/* Sidebar: drawer on phones and tablets. */}
-        <AnimatePresence>
-          {drawerOpen ? (
-            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
-              <motion.button
-                type="button"
-                aria-label="Close menu"
-                className="absolute inset-0 bg-forest-950/50"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setDrawerOpen(false)}
-              />
-              <motion.aside
-                className="absolute inset-y-0 left-0 w-72"
-                initial={{ x: "-100%" }}
-                animate={{ x: 0 }}
-                exit={{ x: "-100%" }}
-                transition={{ duration: 0.4, ease: easeOutExpo }}
-              >
-                {sidebar}
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="absolute right-3 top-4 flex h-9 w-9 items-center justify-center rounded-full text-leaf-50/70 hover:bg-white/10"
-                  aria-label="Close menu"
-                >
-                  <X size={18} aria-hidden="true" />
-                </button>
-              </motion.aside>
-            </div>
-          ) : null}
-        </AnimatePresence>
-
-        <div className="lg:pl-64">
-          <header className="sticky top-0 z-20 border-b border-line bg-white/85 backdrop-blur">
-            <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-8">
+            <div className="ml-auto flex items-center gap-3">
+              <Finder />
+              <span className="hidden text-sm text-leaf-50/50 xl:inline">{user?.email}</span>
               <button
                 type="button"
-                onClick={() => setDrawerOpen(true)}
-                className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink-900 hover:bg-leaf-100 lg:hidden"
-                aria-label="Open menu"
+                onClick={() => void handleSignOut()}
+                className="flex h-10 w-10 items-center justify-center rounded-full text-leaf-50/60 transition hover:bg-leaf-50/10 hover:text-leaf-50"
+                aria-label="Sign out"
               >
-                <Menu size={20} aria-hidden="true" />
+                <LogOut size={18} aria-hidden="true" />
               </button>
-              <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-ink-900">{title}</h1>
+            </div>
+          </div>
+        </header>
+
+        <main id="main" className="mx-auto max-w-[1480px] px-4 pb-24 sm:px-8">
+          {wide ? null : (
+            <div className="flex flex-wrap items-end justify-between gap-6 pb-8 pt-10">
+              <div className="max-w-2xl">
+                <h1 className="font-display text-[clamp(2.5rem,5vw,4.25rem)] font-extrabold leading-[0.92] tracking-[-0.035em] [font-stretch:78%]">
+                  {title}
+                </h1>
+                {intro ? <div className="mt-3 text-[1.05rem] leading-relaxed text-leaf-50/65">{intro}</div> : null}
+              </div>
               {actions}
             </div>
-          </header>
-          <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
-            {description ? <p className="mb-6 max-w-3xl text-sm text-ink-600">{description}</p> : null}
-            {children}
-          </main>
-        </div>
+          )}
+          {children}
+        </main>
       </div>
     </AdminContext.Provider>
   );
 }
 
-function SidebarLink({ item, overview, onNavigate }: { item: NavItem; overview: AdminOverview | null; onNavigate: () => void }): ReactElement {
-  const Icon = item.icon;
-  if (item.soon) {
-    return (
-      <span className="flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium text-leaf-50/35" aria-disabled="true">
-        <Icon size={18} aria-hidden="true" />
-        <span className="flex-1">{item.label}</span>
-        <span className="rounded-full bg-white/5 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide">Soon</span>
-      </span>
-    );
-  }
-  const count = overview && item.badge ? item.badge(overview) : 0;
-  return (
-    <NavLink
-      to={item.to}
-      onClick={onNavigate}
-      className={({ isActive }) =>
-        `flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium transition-colors ${
-          isActive ? "bg-leaf-50 text-forest-950" : "text-leaf-50/75 hover:bg-white/5 hover:text-white"
-        }`
+/** Jump to an order number, an email or a name. "/" focuses it from anywhere. */
+function Finder(): ReactElement {
+  const navigate = useNavigate();
+  const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent): void {
+      const target = event.target as HTMLElement | null;
+      if (event.key === "/" && !(target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) {
+        event.preventDefault();
+        input.current?.focus();
       }
-    >
-      <Icon size={18} aria-hidden="true" />
-      <span className="flex-1">{item.label}</span>
-      {count > 0 ? (
-        <span className="min-w-5 rounded-full bg-basket-500 px-1.5 text-center text-xs font-bold tabular-nums text-white">{count}</span>
-      ) : null}
-    </NavLink>
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function submit(event: FormEvent): void {
+    event.preventDefault();
+    const q = value.trim();
+    if (!q) return;
+    // An email goes to customers; anything else (order number, name, kitchen) to orders.
+    const target = q.includes("@") && !/^CD/i.test(q) ? adminRoutes.customers : adminRoutes.orders;
+    void navigate(`${target}?q=${encodeURIComponent(q)}`);
+    setValue("");
+    input.current?.blur();
+  }
+
+  return (
+    <form role="search" onSubmit={submit} className="relative hidden sm:block">
+      <label htmlFor="admin-finder" className="sr-only">
+        Find an order or customer
+      </label>
+      <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-leaf-50/45" aria-hidden="true" />
+      <input
+        id="admin-finder"
+        ref={input}
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder="Find an order or person"
+        className="h-10 w-64 rounded-full border border-leaf-50/15 bg-leaf-50/[0.06] pl-10 pr-9 text-sm text-leaf-50 outline-none transition placeholder:text-leaf-50/40 focus:w-80 focus:border-pepper-400/70 focus:bg-leaf-50/10"
+      />
+      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-leaf-50/20 px-1.5 text-[0.7rem] text-leaf-50/45">
+        /
+      </kbd>
+    </form>
   );
 }
