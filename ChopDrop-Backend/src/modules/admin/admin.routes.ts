@@ -16,7 +16,16 @@ import {
   rejectVendorApplication,
   type ApplicationStatus,
 } from "./admin-review.service";
+import {
+  getAdminOrder,
+  listAdminCustomers,
+  listAdminOrders,
+  listAuditActions,
+  listAuditLog,
+  setAccountSuspended,
+} from "./admin-oversight.service";
 import { getAdminOverview } from "./admin-overview.service";
+import { orderStatuses } from "../orders/order-status";
 
 const idParamsSchema = z.object({ id: z.string().uuid() }).strict();
 const listQuerySchema = z
@@ -25,6 +34,46 @@ const listQuerySchema = z
 const emptyBodySchema = z.preprocess((value) => value ?? {}, z.object({}).strict());
 const rejectBodySchema = z
   .object({ reason: z.string().trim().min(3, "Tell the applicant why.").max(500) })
+  .strict();
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-12-01.");
+const search = z.string().trim().min(1).max(120);
+const pageSize = z.coerce.number().int().min(1).max(100).default(30);
+const cursor = z.string().max(400);
+
+const ordersQuerySchema = z
+  .object({
+    status: z.enum(orderStatuses).optional(),
+    restaurantId: z.string().uuid().optional(),
+    from: day.optional(),
+    to: day.optional(),
+    q: search.optional(),
+    cursor: cursor.optional(),
+    limit: pageSize,
+  })
+  .strict();
+const customersQuerySchema = z
+  .object({
+    status: z.enum(["ACTIVE", "SUSPENDED", "DEACTIVATED"]).optional(),
+    q: search.optional(),
+    cursor: cursor.optional(),
+    limit: pageSize,
+  })
+  .strict();
+const auditQuerySchema = z
+  .object({
+    action: z.string().trim().max(120).optional(),
+    entityType: z.string().trim().max(120).optional(),
+    entityId: z.string().uuid().optional(),
+    actor: search.optional(),
+    from: day.optional(),
+    to: day.optional(),
+    cursor: cursor.optional(),
+    limit: pageSize,
+  })
+  .strict();
+const suspendBodySchema = z
+  .object({ reason: z.string().trim().min(3, "Write down why, for the record.").max(500) })
   .strict();
 
 export const adminRouter = Router();
@@ -106,3 +155,47 @@ function getAdmin(request: Request): AuthenticatedUser {
 function auditOf(request: Request): { ipAddress: string | null; userAgent: string | null } {
   return { ipAddress: request.ip ?? null, userAgent: request.get("user-agent") ?? null };
 }
+
+/* ---------------------------- oversight (R4 step 5) ---------------------------- */
+
+adminRouter.get("/orders", validateRequest({ query: ordersQuerySchema }), async (request, response) => {
+  const page = await listAdminOrders(request.query as unknown as z.infer<typeof ordersQuerySchema>);
+  response.status(200).json(successResponse(page));
+});
+
+adminRouter.get("/orders/:id", validateRequest({ params: idParamsSchema }), async (request, response) => {
+  response.status(200).json(successResponse({ order: await getAdminOrder(getId(request)) }));
+});
+
+adminRouter.get("/customers", validateRequest({ query: customersQuerySchema }), async (request, response) => {
+  const page = await listAdminCustomers(request.query as unknown as z.infer<typeof customersQuerySchema>);
+  response.status(200).json(successResponse(page));
+});
+
+adminRouter.post(
+  "/users/:id/suspend",
+  validateRequest({ params: idParamsSchema, body: suspendBodySchema }),
+  async (request, response) => {
+    const { reason } = request.body as z.infer<typeof suspendBodySchema>;
+    const result = await setAccountSuspended(getId(request), true, reason, getAdmin(request), auditOf(request));
+    response.status(200).json(successResponse({ account: result }));
+  },
+);
+
+adminRouter.post(
+  "/users/:id/reactivate",
+  validateRequest({ params: idParamsSchema, body: emptyBodySchema }),
+  async (request, response) => {
+    const result = await setAccountSuspended(getId(request), false, null, getAdmin(request), auditOf(request));
+    response.status(200).json(successResponse({ account: result }));
+  },
+);
+
+adminRouter.get("/audit-logs", validateRequest({ query: auditQuerySchema }), async (request, response) => {
+  const page = await listAuditLog(request.query as unknown as z.infer<typeof auditQuerySchema>);
+  response.status(200).json(successResponse(page));
+});
+
+adminRouter.get("/audit-logs/actions", async (_request: Request, response: Response) => {
+  response.status(200).json(successResponse({ actions: await listAuditActions() }));
+});
