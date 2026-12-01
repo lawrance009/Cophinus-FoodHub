@@ -20,6 +20,16 @@ export const errorHandler: ErrorRequestHandler = (error, request, response, _nex
     return;
   }
 
+  // Body-parser errors (too large, bad JSON) carry their own 4xx status.
+  if (isBodyParserError(error)) {
+    if (error.type === "entity.too.large") {
+      response.status(413).json(errorResponse("PAYLOAD_TOO_LARGE", "That file or request is too large."));
+      return;
+    }
+    response.status(400).json(errorResponse("BAD_REQUEST", "The request body could not be read."));
+    return;
+  }
+
   logger.error(
     {
       error,
@@ -32,3 +42,16 @@ export const errorHandler: ErrorRequestHandler = (error, request, response, _nex
 
   response.status(500).json(errorResponse("INTERNAL_SERVER_ERROR", "An unexpected server error occurred."));
 };
+
+function isBodyParserError(error: unknown): error is { type: string; status: number } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "type" in error &&
+    typeof (error).type === "string" &&
+    "status" in error &&
+    typeof (error as { status: unknown }).status === "number" &&
+    (error as { status: number }).status >= 400 &&
+    (error as { status: number }).status < 500
+  );
+}

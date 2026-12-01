@@ -466,6 +466,13 @@ orders keep their history and the dish leaves the public menu and checkout at on
 | `PATCH /api/v1/vendor/menu/items/:id` | any of `{ sectionId, name, description, priceXaf }` | The slug is kept on rename so shared links keep working. Price changes are audited with from/to. |
 | `DELETE /api/v1/vendor/menu/items/:id` | none | `204`. Soft delete; also switches the dish off. |
 
+### Dish photos (Sprint R4 step 2)
+
+| Route | Body | Notes |
+|---|---|---|
+| `PUT /api/v1/vendor/menu/items/:id/photo` | the image bytes, `Content-Type: image/jpeg`, `image/png` or `image/webp` | `200 { item: { id, imageUrl } }`. Max 5 MB (`413 PAYLOAD_TOO_LARGE`). The format is checked by decoding the bytes, not the header (`415 UNSUPPORTED_IMAGE`); under 200×200 px is `422 IMAGE_TOO_SMALL`. Stored as WebP, max 1200 px, metadata (including GPS) removed, new random file name each time; the replaced file is deleted. Audited. |
+| `DELETE /api/v1/vendor/menu/items/:id/photo` | none | `204`. Clears the photo and deletes the stored file. Audited. |
+
 ## Admin Review (Sprint R3)
 
 All routes require ADMIN or SUPER_ADMIN.

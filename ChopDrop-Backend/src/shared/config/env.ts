@@ -43,7 +43,18 @@ const envSchema = z
     SMTP_USER: z.string().trim().min(1).optional(),
     SMTP_PASS: z.string().trim().min(1).optional(),
     SMTP_FROM: z.string().trim().min(1).default("Cophinus <no-reply@chopdrop.test>"),
-    BOOTSTRAP_SUPER_ADMIN_EMAIL: z.string().trim().email().optional()
+    BOOTSTRAP_SUPER_ADMIN_EMAIL: z.string().trim().email().optional(),
+    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    UPLOADS_DIR: z.string().trim().min(1).default("uploads"),
+    UPLOADS_PUBLIC_BASE_URL: z.string().trim().url().default("http://localhost:4000/uploads"),
+    UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+    S3_BUCKET: z.string().trim().min(1).optional(),
+    S3_REGION: z.string().trim().min(1).default("auto"),
+    S3_ENDPOINT: z.string().trim().url().optional(),
+    S3_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+    S3_PUBLIC_BASE_URL: z.string().trim().url().optional(),
+    S3_FORCE_PATH_STYLE: booleanFromEnv
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === "production" && !value.DATABASE_URL) {
@@ -68,6 +79,28 @@ const envSchema = z
         path: ["EMAIL_DELIVERY_MODE"],
         message: "EMAIL_DELIVERY_MODE must be smtp in production."
       });
+    }
+
+    // Several API instances behind a load balancer do not share a disk, so production
+    // photos must live in object storage.
+    if (value.NODE_ENV === "production" && value.STORAGE_DRIVER !== "s3") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["STORAGE_DRIVER"],
+        message: "STORAGE_DRIVER must be s3 in production."
+      });
+    }
+
+    if (value.STORAGE_DRIVER === "s3") {
+      for (const key of ["S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_PUBLIC_BASE_URL"] as const) {
+        if (!value[key]) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [key],
+            message: `${key} is required when STORAGE_DRIVER=s3.`
+          });
+        }
+      }
     }
 
     if (value.EMAIL_DELIVERY_MODE === "smtp") {
@@ -120,5 +153,18 @@ export const config = {
   smtpPass: parsedEnv.data.SMTP_PASS,
   smtpFrom: parsedEnv.data.SMTP_FROM,
   bootstrapSuperAdminEmail: parsedEnv.data.BOOTSTRAP_SUPER_ADMIN_EMAIL,
+  storageDriver: parsedEnv.data.STORAGE_DRIVER,
+  uploadsDir: parsedEnv.data.UPLOADS_DIR,
+  uploadsPublicBaseUrl: parsedEnv.data.UPLOADS_PUBLIC_BASE_URL.replace(/\/+$/, ""),
+  uploadMaxBytes: parsedEnv.data.UPLOAD_MAX_BYTES,
+  s3: {
+    bucket: parsedEnv.data.S3_BUCKET,
+    region: parsedEnv.data.S3_REGION,
+    endpoint: parsedEnv.data.S3_ENDPOINT,
+    accessKeyId: parsedEnv.data.S3_ACCESS_KEY_ID,
+    secretAccessKey: parsedEnv.data.S3_SECRET_ACCESS_KEY,
+    publicBaseUrl: parsedEnv.data.S3_PUBLIC_BASE_URL?.replace(/\/+$/, ""),
+    forcePathStyle: parsedEnv.data.S3_FORCE_PATH_STYLE
+  },
   isProduction: parsedEnv.data.NODE_ENV === "production"
 } as const;

@@ -19,3 +19,6 @@ Thumbs.db
 
 # Launch film renders (large binaries, kept out of git)
 docs/video/*.mp4
+
+# Local dish photo storage (development)
+ChopDrop-Backend/uploads/

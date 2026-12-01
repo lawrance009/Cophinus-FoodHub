@@ -157,8 +157,13 @@ export async function removeMenuSection(accessToken: AccessToken, id: string): P
   await apiClient.delete(`/vendor/menu/sections/${id}`, auth(accessToken));
 }
 
-export async function createDish(accessToken: AccessToken, input: DishInput): Promise<void> {
-  await apiClient.post("/vendor/menu/items", input, auth(accessToken));
+export async function createDish(accessToken: AccessToken, input: DishInput): Promise<string> {
+  const response = await apiClient.post<ApiSuccessResponse<{ item: { id: string } }>>(
+    "/vendor/menu/items",
+    input,
+    auth(accessToken),
+  );
+  return response.data.data.item.id;
 }
 
 export async function updateDish(accessToken: AccessToken, id: string, input: Partial<DishInput>): Promise<void> {
@@ -167,6 +172,23 @@ export async function updateDish(accessToken: AccessToken, id: string, input: Pa
 
 export async function removeDish(accessToken: AccessToken, id: string): Promise<void> {
   await apiClient.delete(`/vendor/menu/items/${id}`, auth(accessToken));
+}
+
+export const dishPhotoTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+export const dishPhotoMaxBytes = 5 * 1024 * 1024;
+
+/** Sends the file's bytes as the body; the API checks the real format and re-encodes it. */
+export async function uploadDishPhoto(accessToken: AccessToken, id: string, file: File): Promise<string> {
+  const response = await apiClient.put<ApiSuccessResponse<{ item: { id: string; imageUrl: string } }>>(
+    `/vendor/menu/items/${id}/photo`,
+    file,
+    { headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": file.type } },
+  );
+  return response.data.data.item.imageUrl;
+}
+
+export async function removeDishPhoto(accessToken: AccessToken, id: string): Promise<void> {
+  await apiClient.delete(`/vendor/menu/items/${id}/photo`, auth(accessToken));
 }
 
 /* ---------- Admin overview ---------- */

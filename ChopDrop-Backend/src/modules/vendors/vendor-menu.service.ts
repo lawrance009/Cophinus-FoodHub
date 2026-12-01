@@ -11,11 +11,17 @@
  *     so past orders and carts keep pointing at real rows;
  *   - every change writes an audit record.
  */
+import { randomUUID } from "node:crypto";
+
 import type { PoolClient } from "pg";
 
 import { getDatabasePool } from "../../shared/database/postgres";
+import type { QueryExecutor } from "../../shared/database/query-executor";
 import { withTransaction } from "../../shared/database/transaction";
 import { AppError } from "../../shared/errors/app-error";
+import { logger } from "../../shared/logging/logger";
+import { toDishPhoto } from "../../shared/storage/image-processing";
+import { getObjectStorage } from "../../shared/storage/object-storage";
 import { pickUniqueSlug, slugify } from "../../shared/text/slug";
 import { recordAuditLog } from "../audit/audit.service";
 import type { UserRole } from "../users/user.types";
@@ -290,6 +296,74 @@ export async function setDishAvailability(actor: MenuActor, dishId: string, isAv
   });
 }
 
+/* --------------------------------- photos --------------------------------- */
+
+/**
+ * Replaces a dish photo. The image is checked and re-encoded before anything
+ * is stored, gets a new random name (so browsers and CDNs never show a stale
+ * copy), and the old file is deleted only after the database points at the new one.
+ */
+export async function setDishPhoto(actor: MenuActor, dishId: string, upload: Buffer): Promise<{ imageUrl: string }> {
+  // Fail fast on someone else's dish before spending time on the image.
+  await findDish(getDatabasePool(), actor.restaurantId, dishId);
+  const photo = await toDishPhoto(upload);
+
+  const storage = getObjectStorage();
+  const key = `menu-items/${actor.restaurantId}/${randomUUID()}.webp`;
+  const imageUrl = await storage.put(key, photo.body, photo.contentType);
+
+  let previousUrl: string | null;
+  try {
+    previousUrl = await menuWrite(actor, async (client) => {
+      await findDish(client, actor.restaurantId, dishId);
+      const before = await client.query<{ image_url: string | null }>(
+        `select image_url from menu_items where id = $1 for update`,
+        [dishId],
+      );
+      await client.query(`update menu_items set image_url = $2, updated_at = now() where id = $1`, [dishId, imageUrl]);
+      await audit(client, actor, "MENU_ITEM_PHOTO_SET", "menu_items", dishId, {
+        width: photo.width,
+        height: photo.height,
+        bytes: photo.body.length,
+      });
+      return before.rows[0]?.image_url ?? null;
+    });
+  } catch (error) {
+    await removeStoredFile(imageUrl);
+    throw error;
+  }
+
+  await removeStoredFile(previousUrl);
+  return { imageUrl };
+}
+
+export async function removeDishPhoto(actor: MenuActor, dishId: string): Promise<void> {
+  const previousUrl = await menuWrite(actor, async (client) => {
+    await findDish(client, actor.restaurantId, dishId);
+    const before = await client.query<{ image_url: string | null }>(
+      `select image_url from menu_items where id = $1 for update`,
+      [dishId],
+    );
+    await client.query(`update menu_items set image_url = null, updated_at = now() where id = $1`, [dishId]);
+    await audit(client, actor, "MENU_ITEM_PHOTO_REMOVED", "menu_items", dishId);
+    return before.rows[0]?.image_url ?? null;
+  });
+  await removeStoredFile(previousUrl);
+}
+
+/** Best effort: a leftover file costs a little storage; a failed request would cost the vendor their edit. */
+async function removeStoredFile(url: string | null): Promise<void> {
+  if (!url) return;
+  const storage = getObjectStorage();
+  const key = storage.keyFromUrl(url);
+  if (!key) return; // e.g. a seed photo hosted elsewhere
+  try {
+    await storage.remove(key);
+  } catch (error) {
+    logger.warn({ error, key }, "Could not remove a replaced dish photo");
+  }
+}
+
 /* -------------------------------- helpers --------------------------------- */
 
 async function menuWrite<T>(actor: MenuActor, work: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -319,7 +393,7 @@ async function findSection(
 }
 
 async function findDish(
-  client: PoolClient,
+  client: QueryExecutor,
   restaurantId: string,
   dishId: string,
 ): Promise<{ id: string; name: string; priceXaf: number }> {

@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import express from "express";
 import pinoHttp from "pino-http";
 
@@ -36,6 +38,20 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: false, limit: "1mb" }));
   app.use(apiRateLimiter);
+
+  // Local photo storage (development). Production serves photos from object storage.
+  if (config.storageDriver === "local") {
+    app.use(
+      "/uploads",
+      express.static(path.resolve(config.uploadsDir), {
+        immutable: true,
+        maxAge: "365d",
+        index: false,
+        dotfiles: "deny",
+        setHeaders: (response) => response.setHeader("X-Content-Type-Options", "nosniff"),
+      }),
+    );
+  }
 
   app.use(`/api/${config.apiVersion}`, healthRouter);
   app.use(`/api/${config.apiVersion}/auth`, authRouter);

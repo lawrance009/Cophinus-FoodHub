@@ -16,10 +16,12 @@ import {
   createSection,
   getVendorMenu,
   removeDish,
+  removeDishPhoto,
   removeSection,
   renameSection,
   reorderSections,
   setDishAvailability,
+  setDishPhoto,
   updateDish,
   type MenuActor,
 } from "./vendor-menu.service";
@@ -76,6 +78,23 @@ export async function setDishAvailabilityController(request: Request, response: 
   const { isAvailable } = request.body as MenuItemAvailabilityBody;
   await setDishAvailability(menuActor(request), id, isAvailable);
   response.status(200).json(successResponse({ item: { id, isAvailable } }));
+}
+
+/** The body is the raw image bytes (parsed by `express.raw` on the route). */
+export async function setDishPhotoController(request: Request, response: Response): Promise<void> {
+  const { id } = request.params as MenuIdParams;
+  const body: unknown = request.body;
+  if (!Buffer.isBuffer(body) || body.length === 0) {
+    throw new AppError(415, "UNSUPPORTED_IMAGE", "Send the photo as a JPEG, PNG or WebP file.");
+  }
+  const { imageUrl } = await setDishPhoto(menuActor(request), id, body);
+  response.status(200).json(successResponse({ item: { id, imageUrl } }));
+}
+
+export async function removeDishPhotoController(request: Request, response: Response): Promise<void> {
+  const { id } = request.params as MenuIdParams;
+  await removeDishPhoto(menuActor(request), id);
+  response.status(204).end();
 }
 
 function menuActor(request: Request): MenuActor {

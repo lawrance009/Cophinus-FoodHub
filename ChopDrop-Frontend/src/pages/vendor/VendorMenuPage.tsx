@@ -1,7 +1,7 @@
-import type { FormEvent, ReactElement } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ChangeEvent, FormEvent, ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, ArrowUp, Check, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Check, ImageOff, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { FoodImage } from "../../components/common/FoodImage";
@@ -14,13 +14,17 @@ import {
   createDish,
   createMenuSection,
   DISH_PRICE_LIMITS,
+  dishPhotoMaxBytes,
+  dishPhotoTypes,
   getKitchenMenu,
   removeDish,
+  removeDishPhoto,
   removeMenuSection,
   renameMenuSection,
   reorderMenuSections,
   setDishAvailable,
   updateDish,
+  uploadDishPhoto,
   type KitchenMenu,
   type KitchenMenuItem,
 } from "../../lib/api/staff";
@@ -415,11 +419,21 @@ function DishSheet({
   const [form, setForm] = useState({ name: "", description: "", price: "", sectionId: "" });
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Photo changes are held here and sent with "Save", like every other field.
+  const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
+  const [dropPhoto, setDropPhoto] = useState(false);
+
+  useEffect(() => {
+    if (!photo) return;
+    return () => URL.revokeObjectURL(photo.preview);
+  }, [photo]);
 
   // Fill the form each time the drawer opens for a dish (or for a new one).
   useEffect(() => {
     if (!draft) return;
     setConfirmRemove(false);
+    setPhoto(null);
+    setDropPhoto(false);
     if (draft.mode === "edit") {
       setForm({
         name: draft.dish.name,
@@ -457,19 +471,34 @@ function DishSheet({
     const input = validate();
     if (!input) return;
     setSaving(true);
+    let dishId = editing?.id ?? null;
     try {
       if (editing) {
         await updateDish(accessToken, editing.id, input);
-        toast.success(`${input.name} updated.`);
       } else {
-        await createDish(accessToken, input);
-        toast.success(`${input.name} is on your menu.`);
+        dishId = await createDish(accessToken, input);
       }
-      await onSaved();
-      onClose();
     } catch (error) {
       toast.error(getApiErrorMessage(error));
+      setSaving(false);
+      return;
+    }
+
+    // The dish is saved. A photo problem must not lose that, so it is reported on its own.
+    try {
+      if (photo && dishId) {
+        await uploadDishPhoto(accessToken, dishId, photo.file);
+      } else if (dropPhoto && editing?.imageUrl) {
+        await removeDishPhoto(accessToken, editing.id);
+      }
+      toast.success(editing ? `${input.name} updated.` : `${input.name} is on your menu.`);
+      onClose();
+    } catch (error) {
+      toast.error(`${input.name} was saved, but the photo was not: ${getApiErrorMessage(error)}`);
+      // A new dish now exists: close so pressing Save again cannot add it twice.
+      if (!editing) onClose();
     } finally {
+      await onSaved();
       setSaving(false);
     }
   }
@@ -564,12 +593,98 @@ function DishSheet({
           <span className="text-right text-xs text-ink-400">{form.description.length}/500</span>
         </label>
 
-        <p className="rounded-control bg-leaf-100 px-4 py-3 text-sm text-forest-800">
-          Dish photos come in the next update. Until then customers see a placeholder image.
-        </p>
+        <DishPhotoField
+          currentUrl={dropPhoto ? null : (editing?.imageUrl ?? null)}
+          preview={photo?.preview ?? null}
+          name={form.name}
+          onPick={(file) => {
+            setPhoto({ file, preview: URL.createObjectURL(file) });
+            setDropPhoto(false);
+          }}
+          onRemove={() => {
+            setPhoto(null);
+            setDropPhoto(true);
+          }}
+        />
         {/* Lets Enter submit from any field. */}
         <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
       </form>
     </Sheet>
+  );
+}
+
+function DishPhotoField({
+  currentUrl,
+  preview,
+  name,
+  onPick,
+  onRemove,
+}: {
+  currentUrl: string | null;
+  preview: string | null;
+  name: string;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}): ReactElement {
+  const input = useRef<HTMLInputElement>(null);
+  const shown = preview ?? currentUrl;
+  const maxMb = dishPhotoMaxBytes / 1024 / 1024;
+
+  function choose(event: ChangeEvent<HTMLInputElement>): void {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // so picking the same file again still fires
+    if (!file) return;
+    if (!(dishPhotoTypes as readonly string[]).includes(file.type)) {
+      toast.error("Use a JPEG, PNG or WebP photo.");
+      return;
+    }
+    if (file.size > dishPhotoMaxBytes) {
+      toast.error(`That photo is over ${maxMb} MB. Pick a smaller one.`);
+      return;
+    }
+    onPick(file);
+  }
+
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-sm font-semibold text-ink-900">
+        Photo <span className="font-normal text-ink-400">(optional)</span>
+      </span>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          className="relative h-24 w-32 shrink-0 overflow-hidden rounded-control border-2 border-dashed border-line bg-leaf-50 transition hover:border-forest-800"
+          aria-label={shown ? "Change photo" : "Add a photo"}
+        >
+          {shown ? (
+            <img src={shown} alt={name ? `${name} photo` : "Dish photo"} className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full flex-col items-center justify-center gap-1 text-sm font-semibold text-forest-800">
+              <Camera size={22} aria-hidden="true" /> Add photo
+            </span>
+          )}
+        </button>
+        <div className="grid gap-1 text-sm">
+          {shown ? (
+            <>
+              <button type="button" className="text-left font-semibold text-forest-800 hover:underline" onClick={() => input.current?.click()}>
+                Change photo
+              </button>
+              <button
+                type="button"
+                className="flex items-center gap-1 text-left font-semibold text-tomato-600 hover:underline"
+                onClick={onRemove}
+              >
+                <ImageOff size={15} aria-hidden="true" /> Remove photo
+              </button>
+            </>
+          ) : null}
+          <span className="text-xs text-ink-600">JPEG, PNG or WebP, up to {maxMb} MB. A bright, close-up shot works best.</span>
+          {preview ? <span className="text-xs font-semibold text-forest-800">New photo. It is saved when you press Save.</span> : null}
+        </div>
+      </div>
+      <input ref={input} type="file" accept={dishPhotoTypes.join(",")} className="hidden" onChange={choose} />
+    </div>
   );
 }

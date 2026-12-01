@@ -92,3 +92,10 @@ Status: In Development
 - Fixed: the opening scene left page scrolling locked on the first visit of each browser session.
 - 9 new tests in `tests/vendor-menu.test.ts` (77 backend tests in total).
 
+### Step 2: Dish photos
+- Vendors can add, change and remove a dish photo from the dish drawer on `/vendor/menu`, with a preview before saving.
+- New routes `PUT` and `DELETE /api/v1/vendor/menu/items/:id/photo`. The file type is checked from its bytes; every photo is re-encoded to WebP (max 1200 px), which also strips camera metadata such as GPS location.
+- Storage interface: local disk in development (served at `/uploads`), S3-compatible object storage required in production so several API instances can share photos.
+- Too-large request bodies now return `413 PAYLOAD_TOO_LARGE` instead of a 500 error.
+- 5 new tests in `tests/vendor-dish-photo.test.ts` (83 backend tests in total).
+

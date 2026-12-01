@@ -1,4 +1,6 @@
-import { Router } from "express";
+import express, { Router } from "express";
+
+import { config } from "../../shared/config/env";
 
 import { authenticateRequest } from "../../shared/middleware/authenticate";
 import { requireApprovedVendor } from "../../shared/middleware/authorize";
@@ -8,10 +10,12 @@ import {
   createSectionController,
   getMenuController,
   removeDishController,
+  removeDishPhotoController,
   removeSectionController,
   renameSectionController,
   reorderSectionsController,
   setDishAvailabilityController,
+  setDishPhotoController,
   updateDishController,
 } from "./vendor-menu.controller";
 import {
@@ -93,4 +97,18 @@ vendorOperationsRouter.patch(
   "/menu/items/:id/availability",
   validateRequest({ params: menuIdParamsSchema, body: menuItemAvailabilityBodySchema }),
   setDishAvailabilityController,
+);
+
+/* Dish photo: the request body is the image itself. The declared type only decides whether
+   the body is read; the real format is checked from the bytes. */
+vendorOperationsRouter.put(
+  "/menu/items/:id/photo",
+  express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: config.uploadMaxBytes }),
+  validateRequest({ params: menuIdParamsSchema }),
+  setDishPhotoController,
+);
+vendorOperationsRouter.delete(
+  "/menu/items/:id/photo",
+  validateRequest({ params: menuIdParamsSchema }),
+  removeDishPhotoController,
 );

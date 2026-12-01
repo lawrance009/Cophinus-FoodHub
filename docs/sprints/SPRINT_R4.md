@@ -97,7 +97,7 @@ carts, reviews and promotions.
 | Step | Status |
 |---|---|
 | 1. Vendor menu editor | Done: API, page, 9 tests, browser-checked |
-| 2. Dish photos | Not started |
+| 2. Dish photos | Done: API, storage interface, photo picker, 5 tests, browser-checked |
 | 3. Mobile Money + COD | Not started (needs decision) |
 | 4. Applicant emails | Not started |
 | 5. Admin oversight | Not started |
@@ -125,3 +125,15 @@ carts, reviews and promotions.
     at `/admin/vendors`, sign in as that vendor, open **Menu**: you get "Start your menu"
     with suggested section names.
 11. Automated: `npm test` in `ChopDrop-Backend` (77 tests, including 9 for the menu editor).
+
+### Step 2: Dish photos
+1. Sign in as `mamarose.vendor@chopdrop.test` at http://localhost:5173/staff/login and open **Menu**.
+2. Click any dish. At the bottom of the drawer, click **Add photo** (or the current photo) and pick
+   a JPEG, PNG or WebP from your computer. A preview appears with "New photo. It is saved when you press Save."
+3. Press **Save changes**. The photo shows in the dish list.
+4. Open http://localhost:5173/restaurants/mama-rose-kitchen: customers see the new photo.
+5. New dish with a photo: **Add dish**, fill in name and price, pick a photo, **Add to menu**.
+6. Remove a photo: open the dish → **Remove photo** → **Save changes**. The placeholder image comes back.
+7. Wrong files are refused: try a PDF or a file over 5 MB; you get a clear message and nothing is saved.
+8. In development, photos are saved in `ChopDrop-Backend/uploads/` (not committed to git).
+9. Automated: `npm test` in `ChopDrop-Backend` (83 tests, including 5 for dish photos).
