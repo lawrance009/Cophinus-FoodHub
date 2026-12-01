@@ -263,10 +263,23 @@ export async function listPendingRestaurants(): Promise<PendingRestaurant[]> {
   }));
 }
 
-export async function approveRestaurant(restaurantId: string, actor: Actor, audit: AuditContext): Promise<void> {
-  await withTransaction(async (client) => {
-    const result = await client.query<{ platform_status: string }>(
-      `select platform_status from restaurants where id = $1 for update`,
+export type ApprovedRestaurant = { id: string; name: string; vendorEmail: string; contactName: string };
+
+export async function approveRestaurant(
+  restaurantId: string,
+  actor: Actor,
+  audit: AuditContext,
+): Promise<ApprovedRestaurant> {
+  return withTransaction(async (client) => {
+    const result = await client.query<{ platform_status: string; name: string; vendor_email: string; contact_name: string }>(
+      `
+        select r.platform_status, r.name, u.email::text as vendor_email, vp.contact_name
+        from restaurants r
+        join vendor_profiles vp on vp.id = r.vendor_profile_id
+        join users u on u.id = vp.user_id
+        where r.id = $1
+        for update of r
+      `,
       [restaurantId],
     );
     const restaurant = result.rows[0];
@@ -289,6 +302,7 @@ export async function approveRestaurant(restaurantId: string, actor: Actor, audi
       },
       client,
     );
+    return { id: restaurantId, name: restaurant.name, vendorEmail: restaurant.vendor_email, contactName: restaurant.contact_name };
   });
 }
 

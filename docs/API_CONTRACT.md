@@ -475,6 +475,10 @@ orders keep their history and the dish leaves the public menu and checkout at on
 
 ## Admin Review (Sprint R3)
 
+Since Sprint R4 step 4, the approve, reject and restaurant-approve responses also include
+`emailStatus`: `SENT` (emailed), `LOGGED` (development console mode, printed in the backend log) or
+`FAILED` (the decision is saved but the email did not go out).
+
 All routes require ADMIN or SUPER_ADMIN.
 
 | Method and path | Body | Notes |

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { authenticateRequest } from "../../shared/middleware/authenticate";
 import { requireRoles } from "../../shared/middleware/authorize";
+import { notifyVendor } from "../../shared/email/email.service";
 import { AppError } from "../../shared/errors/app-error";
 import { successResponse } from "../../shared/responses/api-response";
 import { validateRequest } from "../../shared/validation/validate";
@@ -44,7 +45,14 @@ adminRouter.post(
   validateRequest({ params: idParamsSchema, body: emptyBodySchema }),
   async (request, response) => {
     const result = await approveVendorApplication(getId(request), getAdmin(request), auditOf(request));
-    response.status(200).json(successResponse(result));
+    // Sent after the approval has committed; the outcome is reported, never rolled back.
+    const emailStatus = await notifyVendor({
+      kind: "APPROVED",
+      email: result.application.email,
+      contactName: result.application.contactName,
+      businessName: result.application.businessName,
+    });
+    response.status(200).json(successResponse({ ...result, emailStatus }));
   },
 );
 
@@ -54,7 +62,14 @@ adminRouter.post(
   async (request, response) => {
     const { reason } = request.body as z.infer<typeof rejectBodySchema>;
     const application = await rejectVendorApplication(getId(request), reason, getAdmin(request), auditOf(request));
-    response.status(200).json(successResponse({ application }));
+    const emailStatus = await notifyVendor({
+      kind: "REJECTED",
+      email: application.email,
+      contactName: application.contactName,
+      businessName: application.businessName,
+      reason,
+    });
+    response.status(200).json(successResponse({ application, emailStatus }));
   },
 );
 
@@ -66,8 +81,14 @@ adminRouter.post(
   "/restaurants/:id/approve",
   validateRequest({ params: idParamsSchema, body: emptyBodySchema }),
   async (request, response) => {
-    await approveRestaurant(getId(request), getAdmin(request), auditOf(request));
-    response.status(200).json(successResponse({ restaurant: { id: getId(request), platformStatus: "APPROVED" } }));
+    const restaurant = await approveRestaurant(getId(request), getAdmin(request), auditOf(request));
+    const emailStatus = await notifyVendor({
+      kind: "RESTAURANT_LIVE",
+      email: restaurant.vendorEmail,
+      contactName: restaurant.contactName,
+      businessName: restaurant.name,
+    });
+    response.status(200).json(successResponse({ restaurant: { id: restaurant.id, platformStatus: "APPROVED" }, emailStatus }));
   },
 );
 

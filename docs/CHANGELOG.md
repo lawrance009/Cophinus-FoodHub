@@ -99,3 +99,11 @@ Status: In Development
 - Too-large request bodies now return `413 PAYLOAD_TOO_LARGE` instead of a 500 error.
 - 5 new tests in `tests/vendor-dish-photo.test.ts` (83 backend tests in total).
 
+### Step 4: Partner emails
+- Applicants get an email when approved (how to sign in, then build their menu) or rejected (with the admin's reason).
+- Vendors get an email when their restaurant is approved and visible to customers, reminding them to switch to Open.
+- Emails are sent after the decision is saved. If sending fails the decision stands, the API returns `emailStatus: "FAILED"`, and the admin screen asks the admin to contact the person directly.
+- New setting `APP_PUBLIC_URL` for the links in emails.
+- Everything the admin or applicant typed is escaped in the HTML email.
+- 3 new template tests and email-status checks on the review routes (86 backend tests in total).
+

@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 
 import {
   buildOtpEmailTemplate,
+  buildRestaurantLiveEmailTemplate,
+  buildVendorApprovedEmailTemplate,
+  buildVendorRejectedEmailTemplate,
   buildWelcomeCustomerEmailTemplate,
 } from "../src/shared/email/email.templates";
 
@@ -65,5 +68,41 @@ void describe("email templates", () => {
       template.html,
       /&lt;script&gt;alert\(&#39;bad&#39;\)&lt;\/script&gt;/,
     );
+  });
+
+  void it("tells an approved vendor how to sign in, with a working link", () => {
+    const template = buildVendorApprovedEmailTemplate({
+      contactName: "Rose",
+      businessName: "Mama Rose Kitchen",
+      signInUrl: "https://cophinus.example/staff/login",
+    });
+    assert.equal(template.subject, "Mama Rose Kitchen is approved on Cophinus");
+    assert.match(template.text, /https:\/\/cophinus\.example\/staff\/login/);
+    assert.match(template.html, /href="https:\/\/cophinus\.example\/staff\/login"/);
+    assert.match(template.text, /no password/);
+  });
+
+  void it("escapes the admin's rejection reason and the applicant's names in HTML", () => {
+    const template = buildVendorRejectedEmailTemplate({
+      contactName: "<b>Eve</b>",
+      businessName: "Eve's <img src=x onerror=alert(1)>",
+      reason: "<script>alert('x')</script> menu photos missing",
+    });
+    assert.ok(!template.html.includes("<script>"));
+    assert.ok(!template.html.includes("<img src=x"));
+    assert.ok(!template.html.includes("<b>Eve</b>"));
+    assert.match(template.html, /&lt;script&gt;/);
+    assert.match(template.text, /Reason: <script>alert\('x'\)<\/script> menu photos missing/);
+  });
+
+  void it("tells a vendor their kitchen is live and to switch to Open", () => {
+    const template = buildRestaurantLiveEmailTemplate({
+      contactName: "Rose",
+      businessName: "Mama Rose Kitchen",
+      kitchenUrl: "https://cophinus.example/vendor/orders",
+    });
+    assert.equal(template.subject, "Mama Rose Kitchen is live on Cophinus");
+    assert.match(template.text, /Switch to Open/);
+    assert.match(template.html, /href="https:\/\/cophinus\.example\/vendor\/orders"/);
   });
 });

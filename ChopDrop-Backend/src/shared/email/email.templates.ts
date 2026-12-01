@@ -128,6 +128,118 @@ export function buildWelcomeCustomerEmailTemplate(
   };
 }
 
+/* ------------------------- vendor onboarding emails ------------------------ */
+
+type VendorEmailInput = { contactName: string; businessName: string };
+
+export function buildVendorApprovedEmailTemplate(input: VendorEmailInput & { signInUrl: string }): SystemEmailTemplate {
+  return {
+    subject: `${input.businessName} is approved on Cophinus`,
+    text: [
+      `Hello ${input.contactName},`,
+      "",
+      `Good news: ${input.businessName} has been approved as a Cophinus kitchen.`,
+      "",
+      "What to do next:",
+      `1. Sign in at ${input.signInUrl} with this email address. We will email you a one-time code; there is no password.`,
+      "2. Open Menu and add your dishes, prices and photos.",
+      "3. Our team will check your menu and put your kitchen live. We will email you when it is.",
+      "",
+      "Welcome aboard.",
+    ].join("\n"),
+    html: buildEmailLayout({
+      title: `${input.businessName} is approved`,
+      preheader: "Sign in and build your menu.",
+      bodyHtml: `
+        ${paragraph(`Hello ${escapeHtml(input.contactName)}, good news: <strong>${escapeHtml(input.businessName)}</strong> has been approved as a Cophinus kitchen.`)}
+        ${steps([
+          "Sign in with this email address. We email you a one-time code; there is no password.",
+          "Open <strong>Menu</strong> and add your dishes, prices and photos.",
+          "Our team checks your menu and puts your kitchen live. We will email you when it is.",
+        ])}
+        ${button("Sign in to your kitchen", input.signInUrl)}
+      `,
+    }),
+  };
+}
+
+export function buildVendorRejectedEmailTemplate(input: VendorEmailInput & { reason: string }): SystemEmailTemplate {
+  return {
+    subject: `Your Cophinus application for ${input.businessName}`,
+    text: [
+      `Hello ${input.contactName},`,
+      "",
+      `Thank you for applying to sell ${input.businessName} on Cophinus. We cannot approve the application at this time.`,
+      "",
+      `Reason: ${input.reason}`,
+      "",
+      "If you can address this, you are welcome to apply again.",
+    ].join("\n"),
+    html: buildEmailLayout({
+      title: "About your application",
+      preheader: `An update on your application for ${input.businessName}.`,
+      bodyHtml: `
+        ${paragraph(`Hello ${escapeHtml(input.contactName)}, thank you for applying to sell <strong>${escapeHtml(input.businessName)}</strong> on Cophinus. We cannot approve the application at this time.`)}
+        ${callout(`<strong>Reason:</strong> ${escapeHtml(input.reason)}`)}
+        ${paragraph("If you can address this, you are welcome to apply again.")}
+      `,
+    }),
+  };
+}
+
+export function buildRestaurantLiveEmailTemplate(input: VendorEmailInput & { kitchenUrl: string }): SystemEmailTemplate {
+  return {
+    subject: `${input.businessName} is live on Cophinus`,
+    text: [
+      `Hello ${input.contactName},`,
+      "",
+      `${input.businessName} is now approved and visible to customers.`,
+      "",
+      `Customers can only order while you are Open. Switch to Open from your kitchen at ${input.kitchenUrl} when you are ready to cook.`,
+    ].join("\n"),
+    html: buildEmailLayout({
+      title: `${input.businessName} is live`,
+      preheader: "Switch to Open when you are ready to take orders.",
+      bodyHtml: `
+        ${paragraph(`Hello ${escapeHtml(input.contactName)}, <strong>${escapeHtml(input.businessName)}</strong> is now approved and visible to customers.`)}
+        ${callout("Customers can only order while you are <strong>Open</strong>. Switch to Open from your kitchen when you are ready to cook.")}
+        ${button("Open my kitchen", input.kitchenUrl)}
+      `,
+    }),
+  };
+}
+
+/* Snippets take HTML that is already escaped; callers escape any user text. */
+function paragraph(html: string): string {
+  return `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#4b5563;">${html}</p>`;
+}
+
+function callout(html: string): string {
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;border-collapse:collapse;">
+      <tr>
+        <td style="padding:14px 16px;border:1px solid #dfe7dd;border-radius:8px;background:#f6faf4;color:#18211c;font-size:14px;line-height:1.6;">${html}</td>
+      </tr>
+    </table>`;
+}
+
+function steps(items: string[]): string {
+  return `<ol style="margin:0 0 20px;padding-left:20px;font-size:15px;line-height:1.7;color:#4b5563;">${items
+    .map((item) => `<li style="margin-bottom:6px;">${item}</li>`)
+    .join("")}</ol>`;
+}
+
+function button(label: string, url: string): string {
+  return `
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 4px;">
+      <tr>
+        <td style="border-radius:999px;background:#0f4d2a;">
+          <a href="${escapeHtml(url)}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">${escapeHtml(label)}</a>
+        </td>
+      </tr>
+    </table>`;
+}
+
 function buildEmailLayout(input: EmailLayoutInput): string {
   return `<!doctype html>
 <html lang="en">

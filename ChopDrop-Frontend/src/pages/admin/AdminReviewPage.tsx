@@ -15,6 +15,7 @@ import {
   listPendingRestaurants,
   rejectApplication,
   type ApplicationStatus,
+  type EmailStatus,
   type PendingRestaurant,
   type VendorApplication,
 } from "../../lib/api/staff";
@@ -83,8 +84,8 @@ export function AdminReviewPage(): ReactElement {
                       size="sm"
                       onClick={() => {
                         approveRestaurant(token, restaurant.id)
-                          .then(() => {
-                            toast.success(`${restaurant.name} can now open for orders.`);
+                          .then((emailStatus) => {
+                            reportEmail(emailStatus, `${restaurant.name} can now open for orders.`, restaurant.vendorEmail);
                             setRestaurants((current) => current.filter((item) => item.id !== restaurant.id));
                           })
                           .catch((error: unknown) => toast.error(getApiErrorMessage(error)));
@@ -161,11 +162,10 @@ function ApplicationCard({
   const [reason, setReason] = useState("");
   const isPending = application.status === "PENDING";
 
-  async function run(action: () => Promise<void>, message: string): Promise<void> {
+  async function run(action: () => Promise<EmailStatus>, message: string): Promise<void> {
     setBusy(true);
     try {
-      await action();
-      toast.success(message);
+      reportEmail(await action(), message, application.email);
       onReviewed();
     } catch (error) {
       toast.error(getApiErrorMessage(error));
@@ -258,4 +258,13 @@ function ApplicationCard({
       ) : null}
     </motion.li>
   );
+}
+
+/** The decision is always saved; only the email can fail, and then the admin must reach the person another way. */
+function reportEmail(status: EmailStatus, message: string, email: string): void {
+  if (status === "FAILED") {
+    toast.warning(`${message} The email to ${email} could not be sent, so please contact them directly.`, { duration: 10000 });
+    return;
+  }
+  toast.success(status === "SENT" ? `${message} We emailed ${email}.` : `${message} (Development: the email is in the backend log.)`);
 }

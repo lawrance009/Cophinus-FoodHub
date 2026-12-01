@@ -99,7 +99,7 @@ carts, reviews and promotions.
 | 1. Vendor menu editor | Done: API, page, 9 tests, browser-checked |
 | 2. Dish photos | Done: API, storage interface, photo picker, 5 tests, browser-checked |
 | 3. Mobile Money + COD | Not started (needs decision) |
-| 4. Applicant emails | Not started |
+| 4. Applicant emails | Done: approve, reject and restaurant-live emails, admin sees delivery status, tests |
 | 5. Admin oversight | Not started |
 | 6. Scale | Not started |
 | 7. Launch readiness | Not started |
@@ -137,3 +137,18 @@ carts, reviews and promotions.
 7. Wrong files are refused: try a PDF or a file over 5 MB; you get a clear message and nothing is saved.
 8. In development, photos are saved in `ChopDrop-Backend/uploads/` (not committed to git).
 9. Automated: `npm test` in `ChopDrop-Backend` (83 tests, including 5 for dish photos).
+
+### Step 4: Partner emails
+1. Apply as a new restaurant at http://localhost:5173/vendor/apply with an email you can read,
+   and verify it with the code.
+2. Sign in at http://localhost:5173/staff/login as `superadmin@chopdrop.test` and open **Vendors**.
+3. **Approve** the application. The message says the email was sent (or, in development, that it is in
+   the backend log). The email explains how to sign in and build the menu.
+4. Apply again with another email and **Reject** it with a reason; the email includes that reason.
+5. Under "Restaurants waiting to go live", **Approve restaurant**; the vendor gets a "you are live,
+   switch to Open" email.
+6. Real emails need `EMAIL_DELIVERY_MODE=smtp` and the SMTP settings in `ChopDrop-Backend/.env`.
+   In development (`console`) nothing is sent; each email is logged with its template name.
+7. If SMTP is down, the approval or rejection still saves and the admin sees a warning to
+   contact the person directly.
+8. Automated: `npm test` in `ChopDrop-Backend` (86 tests).

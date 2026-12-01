@@ -5,6 +5,9 @@ import { AppError } from "../errors/app-error";
 import { logger } from "../logging/logger";
 import {
   buildOtpEmailTemplate,
+  buildRestaurantLiveEmailTemplate,
+  buildVendorApprovedEmailTemplate,
+  buildVendorRejectedEmailTemplate,
   buildWelcomeCustomerEmailTemplate,
   type OtpEmailPurpose,
   type SystemEmailTemplate
@@ -66,6 +69,41 @@ export async function sendWelcomeCustomerEmail(input: WelcomeCustomerEmailInput)
     failureCode: "CUSTOMER_WELCOME_EMAIL_DELIVERY_FAILED",
     failureMessage: "Welcome email could not be sent. Check SMTP settings."
   });
+}
+
+/**
+ * What happened to a notification email. It is sent after the database change
+ * has committed, so a mail problem never undoes an admin decision; it is
+ * reported instead, so the admin can reach the person another way.
+ */
+export type NotificationStatus = "SENT" | "LOGGED" | "FAILED";
+
+type VendorNotice =
+  | { kind: "APPROVED"; email: string; contactName: string; businessName: string }
+  | { kind: "REJECTED"; email: string; contactName: string; businessName: string; reason: string }
+  | { kind: "RESTAURANT_LIVE"; email: string; contactName: string; businessName: string };
+
+export async function notifyVendor(notice: VendorNotice): Promise<NotificationStatus> {
+  const template =
+    notice.kind === "APPROVED"
+      ? buildVendorApprovedEmailTemplate({ ...notice, signInUrl: `${config.appPublicUrl}/staff/login` })
+      : notice.kind === "REJECTED"
+        ? buildVendorRejectedEmailTemplate(notice)
+        : buildRestaurantLiveEmailTemplate({ ...notice, kitchenUrl: `${config.appPublicUrl}/vendor/orders` });
+
+  try {
+    const result = await sendSystemEmail({
+      to: notice.email,
+      templateName: `VENDOR_${notice.kind}`,
+      template,
+      failureCode: "VENDOR_EMAIL_DELIVERY_FAILED",
+      failureMessage: "Vendor email could not be sent.",
+    });
+    return result.sent ? "SENT" : "LOGGED";
+  } catch {
+    // sendSystemEmail has already logged the failure.
+    return "FAILED";
+  }
 }
 
 async function sendSystemEmail(input: SystemEmailInput): Promise<EmailDeliveryResult> {

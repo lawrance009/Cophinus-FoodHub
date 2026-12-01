@@ -265,12 +265,25 @@ export async function listApplications(accessToken: AccessToken, status: Applica
   return response.data.data.applications;
 }
 
-export async function approveApplication(accessToken: AccessToken, id: string): Promise<void> {
-  await apiClient.post(`/admin/vendor-applications/${id}/approve`, {}, auth(accessToken));
+/** SENT: emailed. LOGGED: development, printed in the backend log. FAILED: the decision stands but no email went out. */
+export type EmailStatus = "SENT" | "LOGGED" | "FAILED";
+
+export async function approveApplication(accessToken: AccessToken, id: string): Promise<EmailStatus> {
+  const response = await apiClient.post<ApiSuccessResponse<{ emailStatus: EmailStatus }>>(
+    `/admin/vendor-applications/${id}/approve`,
+    {},
+    auth(accessToken),
+  );
+  return response.data.data.emailStatus;
 }
 
-export async function rejectApplication(accessToken: AccessToken, id: string, reason: string): Promise<void> {
-  await apiClient.post(`/admin/vendor-applications/${id}/reject`, { reason }, auth(accessToken));
+export async function rejectApplication(accessToken: AccessToken, id: string, reason: string): Promise<EmailStatus> {
+  const response = await apiClient.post<ApiSuccessResponse<{ emailStatus: EmailStatus }>>(
+    `/admin/vendor-applications/${id}/reject`,
+    { reason },
+    auth(accessToken),
+  );
+  return response.data.data.emailStatus;
 }
 
 export async function listPendingRestaurants(accessToken: AccessToken): Promise<PendingRestaurant[]> {
@@ -281,6 +294,11 @@ export async function listPendingRestaurants(accessToken: AccessToken): Promise<
   return response.data.data.restaurants;
 }
 
-export async function approveRestaurant(accessToken: AccessToken, id: string): Promise<void> {
-  await apiClient.post(`/admin/restaurants/${id}/approve`, {}, auth(accessToken));
+export async function approveRestaurant(accessToken: AccessToken, id: string): Promise<EmailStatus> {
+  const response = await apiClient.post<ApiSuccessResponse<{ emailStatus: EmailStatus }>>(
+    `/admin/restaurants/${id}/approve`,
+    {},
+    auth(accessToken),
+  );
+  return response.data.data.emailStatus;
 }

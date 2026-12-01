@@ -213,9 +213,11 @@ void describe("admin vendor review", { skip: skipDatabaseTests }, () => {
     assert.ok(pending.text.includes(application.id));
 
     const approved = await post(`/vendor-applications/${application.id}/approve`).expect(200);
-    const { restaurantId, vendorUserId } = z
-      .object({ data: z.object({ restaurantId: z.string(), vendorUserId: z.string() }) })
+    const { restaurantId, vendorUserId, emailStatus } = z
+      .object({ data: z.object({ restaurantId: z.string(), vendorUserId: z.string(), emailStatus: z.string() }) })
       .parse(parseJson(approved.text)).data;
+    // Console delivery in tests: the email is written to the log, not sent.
+    assert.equal(emailStatus, "LOGGED");
     await post(`/vendor-applications/${application.id}/approve`).expect(409);
 
     const newVendor = await staffLogin(app, application.email);
@@ -227,7 +229,8 @@ void describe("admin vendor review", { skip: skipDatabaseTests }, () => {
         .send({ operationalStatus: "OPEN" });
     assert.equal(errorCode((await open().expect(409)).text), "RESTAURANT_NOT_APPROVED");
 
-    await post(`/restaurants/${restaurantId}/approve`).expect(200);
+    const live = await post(`/restaurants/${restaurantId}/approve`).expect(200);
+    assert.equal(z.object({ data: z.object({ emailStatus: z.string() }) }).parse(parseJson(live.text)).data.emailStatus, "LOGGED");
     await open().expect(200);
 
     const audit = await getDatabasePool().query(
@@ -249,7 +252,8 @@ void describe("admin vendor review", { skip: skipDatabaseTests }, () => {
   void it("rejects with a reason, and only once", async () => {
     const application = await submitApplication(true);
     await post(`/vendor-applications/${application.id}/reject`, {}).expect(422);
-    await post(`/vendor-applications/${application.id}/reject`, { reason: "Outside our delivery area for now" }).expect(200);
+    const rejected = await post(`/vendor-applications/${application.id}/reject`, { reason: "Outside our delivery area for now" }).expect(200);
+    assert.equal(z.object({ data: z.object({ emailStatus: z.string() }) }).parse(parseJson(rejected.text)).data.emailStatus, "LOGGED");
     await post(`/vendor-applications/${application.id}/approve`).expect(409);
   });
 });
