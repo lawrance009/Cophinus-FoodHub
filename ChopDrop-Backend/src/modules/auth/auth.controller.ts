@@ -17,9 +17,11 @@ import {
   registerCustomer,
   requestLoginOtp,
   requestOtp,
+  requestStaffLoginOtp,
   verifyCustomerRegistration,
   verifyLoginOtp,
-  verifyOtp
+  verifyOtp,
+  verifyStaffLoginOtp
 } from "./auth.service";
 import type { AuthSessionResult } from "./auth.types";
 
@@ -68,6 +70,21 @@ export async function requestLoginOtpController(request: Request, response: Resp
 export async function verifyLoginOtpController(request: Request, response: Response): Promise<void> {
   const body = request.body as LoginOtpVerifyBody;
   const session = await verifyLoginOtp(body, getAuditContext(request));
+
+  setRefreshCookie(response, session.refreshToken, session.refreshTokenExpiresAt);
+  response.status(200).json(successResponse(toPublicSession(session)));
+}
+
+export async function requestStaffLoginOtpController(request: Request, response: Response): Promise<void> {
+  const body = request.body as LoginOtpRequestBody;
+  const result = await requestStaffLoginOtp(body);
+
+  response.status(202).json(successResponse(result));
+}
+
+export async function verifyStaffLoginOtpController(request: Request, response: Response): Promise<void> {
+  const body = request.body as LoginOtpVerifyBody;
+  const session = await verifyStaffLoginOtp(body, getAuditContext(request));
 
   setRefreshCookie(response, session.refreshToken, session.refreshTokenExpiresAt);
   response.status(200).json(successResponse(toPublicSession(session)));

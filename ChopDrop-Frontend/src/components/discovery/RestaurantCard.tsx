@@ -24,14 +24,11 @@ export function RestaurantCard({ restaurant }: { restaurant: RestaurantSummary }
               isOpen ? "" : "grayscale-[60%]"
             }`}
           />
-          <span
-            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
-              isOpen ? "bg-white text-forest-800" : "bg-ink-900/80 text-leaf-50"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${isOpen ? "animate-pulse bg-leaf-500" : "bg-ink-400"}`} aria-hidden="true" />
-            {isOpen ? "Open now" : "Closed"}
-          </span>
+          {isOpen ? null : (
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink-900/80 to-transparent px-4 pb-3 pt-8 text-sm font-semibold text-leaf-50">
+              Closed right now
+            </span>
+          )}
         </div>
         <div className="p-4">
           <h3 className="text-xl font-bold leading-tight text-ink-900">{restaurant.name}</h3>

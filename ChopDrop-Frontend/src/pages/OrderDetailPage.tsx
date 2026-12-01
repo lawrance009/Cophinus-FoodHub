@@ -1,199 +1,240 @@
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
-import { ArrowLeft, ClipboardList, MapPin, ReceiptText, UserRound } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft, Banknote, ClipboardList, MapPin } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { EmptyState } from "../components/common/EmptyState";
-import { LoadingPanel } from "../components/common/LoadingPanel";
 import { PublicPageLayout } from "../components/layout/PublicPageLayout";
+import { easeOutExpo } from "../components/motion/primitives";
+import { isOrderStopped, SimulatedRouteMap, StatusTimeline } from "../components/orders/OrderTracker";
+import { Button } from "../components/ui/Button";
+import { Skeleton } from "../components/ui/primitives";
 import { getApiErrorMessage } from "../lib/api/errors";
-import { getOrder } from "../lib/api/orders";
+import { cancelOrder, getOrder } from "../lib/api/orders";
 import { useAuth } from "../lib/auth/AuthContext";
-import { formatXaf } from "../lib/format";
-import { customerRoutes, publicRoutes } from "../routes/routes";
+import { formatXaf, formatLandmark } from "../lib/format";
+import { customerRoutes } from "../routes/routes";
+import { customerStatusText } from "../lib/orderStatus";
 import type { CustomerOrderDetail } from "../types/order";
 
-type OrderLoadState = "idle" | "loading" | "ready" | "error";
+const REFRESH_MS = 20_000;
+const finishedStatuses = new Set(["COMPLETED", "CANCELLED", "REJECTED", "DELIVERED", "PICKED_UP"]);
 
 export function OrderDetailPage(): ReactElement {
   const { id } = useParams();
-  const { accessToken, status, user } = useAuth();
+  const { accessToken } = useAuth();
   const [order, setOrder] = useState<CustomerOrderDetail | null>(null);
-  const [loadState, setLoadState] = useState<OrderLoadState>("idle");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!accessToken || user?.role !== "CUSTOMER" || !id) {
-      return undefined;
-    }
-
-    const token: string = accessToken;
-    const orderId: string = id;
-    let isMounted = true;
-
-    async function loadOrder(): Promise<void> {
-      setLoadState("loading");
+  const load = useCallback(async () => {
+    if (!accessToken || !id) return;
+    try {
+      setOrder(await getOrder(accessToken, id));
       setError(null);
-
-      try {
-        const result = await getOrder(token, orderId);
-
-        if (isMounted) {
-          setOrder(result);
-          setLoadState("ready");
-        }
-      } catch (loadError) {
-        if (isMounted) {
-          const message = getApiErrorMessage(loadError);
-
-          setError(message);
-          toast.error(message);
-          setLoadState("error");
-        }
-      }
+    } catch (loadError) {
+      setError(getApiErrorMessage(loadError));
     }
+  }, [accessToken, id]);
 
-    void loadOrder();
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [accessToken, id, user?.role]);
-
-  if (status === "checking") {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <LoadingPanel label="Checking account" />
-        </section>
-      </PublicPageLayout>
-    );
-  }
-
-  if (!accessToken) {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <EmptyState title="Login required" message="Login or create a customer account to view this order." icon={UserRound} />
-          <Link
-            to={`${publicRoutes.auth}?redirectTo=${encodeURIComponent(id ? customerRoutes.orderDetail.replace(":id", id) : customerRoutes.orders)}`}
-            className="mx-auto mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
-          >
-            Login or Create Account
-          </Link>
-        </section>
-      </PublicPageLayout>
-    );
-  }
-
-  if (user?.role !== "CUSTOMER") {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <EmptyState title="Customer account required" message="Order details are reserved for customer accounts." icon={UserRound} />
-        </section>
-      </PublicPageLayout>
-    );
-  }
+  // Poll while the order is still moving so kitchen updates appear on their own.
+  // Paused when the tab is hidden to save the customer's mobile data.
+  useEffect(() => {
+    if (!order || finishedStatuses.has(order.status)) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [order, load]);
 
   return (
-    <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-      <section className="bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <Link to={customerRoutes.orders} className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--green-primary)]">
-            <ArrowLeft aria-hidden="true" size={16} />
-            Orders
-          </Link>
-          <p className="mt-5 inline-flex items-center gap-2 rounded-chopdrop bg-[var(--green-light)] px-3 py-2 text-sm font-extrabold text-[var(--green-primary)]">
-            <ReceiptText aria-hidden="true" size={16} />
-            Order Details
-          </p>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">
-            {order?.orderNumber ?? "Order"}
-          </h1>
-          {order ? (
-            <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-              {order.restaurantName} - {order.status.replaceAll("_", " ")}
-            </p>
-          ) : null}
-        </div>
-      </section>
+    <PublicPageLayout>
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <Link to={customerRoutes.orders} className="inline-flex items-center gap-2 text-sm font-semibold text-forest-800 hover:underline">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Your orders
+        </Link>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8">
-        {loadState === "loading" ? <LoadingPanel label="Loading order" /> : null}
-        {loadState === "error" && error ? <EmptyState title="Order unavailable" message={error} icon={ClipboardList} /> : null}
-        {loadState === "ready" && order ? (
-          <>
-            <div className="grid gap-6">
-              <section className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-                <h2 className="text-xl font-extrabold tracking-normal">Items</h2>
-                <div className="mt-5 grid gap-3">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="grid grid-cols-[1fr_auto] gap-3 border-b border-[var(--gray-border)] pb-3 text-sm">
-                      <div>
-                        <p className="font-extrabold text-[var(--dark)]">{item.itemName}</p>
-                        <p className="mt-1 font-semibold text-[var(--text-secondary)]">
-                          {item.quantity} x {formatXaf(item.unitPriceXaf)}
-                        </p>
-                      </div>
-                      <p className="font-extrabold text-[var(--green-primary)]">{formatXaf(item.lineTotalXaf)}</p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-                <h2 className="text-xl font-extrabold tracking-normal">Status history</h2>
-                <div className="mt-5 grid gap-3">
-                  {order.statusHistory.map((item) => (
-                    <div key={item.id} className="rounded-chopdrop bg-[var(--gray-light)] p-4">
-                      <p className="text-sm font-extrabold text-[var(--dark)]">{item.toStatus.replaceAll("_", " ")}</p>
-                      {item.note ? <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{item.note}</p> : null}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </div>
-
-            <aside className="h-fit rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-              <h2 className="text-xl font-extrabold tracking-normal">Receipt</h2>
-              <div className="mt-5 grid gap-3 text-sm">
-                <SummaryRow label="Subtotal" value={formatXaf(order.subtotalXaf)} />
-                <SummaryRow label="Delivery fee" value={formatXaf(order.deliveryFeeXaf)} />
-                <SummaryRow label="Payment" value="Cash on Delivery" />
-                <SummaryRow label="Total" value={formatXaf(order.totalXaf)} strong />
-              </div>
-              {order.fulfillmentType === "DELIVERY" ? (
-                <div className="mt-6 rounded-chopdrop bg-[var(--gray-light)] p-4">
-                  <p className="flex items-center gap-2 text-sm font-extrabold text-[var(--dark)]">
-                    <MapPin aria-hidden="true" size={16} />
-                    Delivery
-                  </p>
-                  <p className="mt-2 text-sm font-semibold leading-6 text-[var(--text-secondary)]">
-                    {order.deliveryArea}, {order.deliveryCity}
-                    <br />
-                    {order.deliveryStreetAddress}
-                    <br />
-                    {order.deliveryPhone}
-                  </p>
-                </div>
-              ) : null}
-            </aside>
-          </>
-        ) : null}
-      </section>
+        {error && !order ? (
+          <div className="mt-10">
+            <EmptyState title="We couldn't open this order" message={error} icon={ClipboardList} />
+          </div>
+        ) : !order ? (
+          <div className="mt-8 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+            <Skeleton className="aspect-[16/10] rounded-card" />
+            <Skeleton className="h-96 rounded-card" />
+          </div>
+        ) : (
+          <OrderScene order={order} onChange={setOrder} accessToken={accessToken!} />
+        )}
+      </div>
     </PublicPageLayout>
   );
 }
 
-function SummaryRow({ label, strong = false, value }: { label: string; strong?: boolean; value: string }): ReactElement {
+function OrderScene({
+  order,
+  onChange,
+  accessToken,
+}: {
+  order: CustomerOrderDetail;
+  onChange: (order: CustomerOrderDetail) => void;
+  accessToken: string;
+}): ReactElement {
+  const stopped = isOrderStopped(order);
+
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-[var(--gray-border)] pb-3">
-      <span className="font-bold text-[var(--text-secondary)]">{label}</span>
-      <span className={strong ? "text-right text-lg font-extrabold text-[var(--green-primary)]" : "text-right font-extrabold text-[var(--dark)]"}>
-        {value}
-      </span>
+    <>
+      <header className="mt-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <motion.h1
+            className="text-display-lg font-extrabold text-forest-900"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: easeOutExpo }}
+          >
+            {customerStatusText(order.status)}
+          </motion.h1>
+          <p className="mt-2 text-ink-600">
+            Order {order.orderNumber} from <span className="font-semibold text-ink-900">{order.restaurantName}</span>, placed{" "}
+            {new Date(order.placedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+          </p>
+        </div>
+        {order.status === "PLACED" ? <CancelControl order={order} onCancelled={onChange} accessToken={accessToken} /> : null}
+      </header>
+
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid gap-6">
+          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, ease: easeOutExpo }}>
+            <SimulatedRouteMap order={order} />
+          </motion.div>
+          <section className="rounded-card bg-white p-6 shadow-lift">
+            <h2 className="text-2xl font-bold text-ink-900">What you ordered</h2>
+            <ul className="mt-4 divide-y divide-line">
+              {order.items.map((item) => (
+                <li key={item.id} className="flex justify-between gap-4 py-3">
+                  <span>
+                    <span className="font-semibold text-ink-900">{item.quantity}×</span> {item.itemName}
+                  </span>
+                  <span className="tabular-nums text-ink-600">{formatXaf(item.lineTotalXaf)}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="mt-4 grid gap-2 border-t-2 border-dashed border-line pt-4 text-ink-600">
+              <Row label="Food" value={formatXaf(order.subtotalXaf)} />
+              {order.fulfillmentType === "DELIVERY" ? <Row label="Delivery" value={formatXaf(order.deliveryFeeXaf)} /> : null}
+              <div className="flex justify-between pt-2 text-ink-900">
+                <dt className="font-semibold">{stopped ? "Total (not charged)" : "Pay in cash"}</dt>
+                <dd className={`font-display text-2xl font-bold ${stopped ? "text-ink-400 line-through" : ""}`}>{formatXaf(order.totalXaf)}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        <aside className="grid gap-6 lg:sticky lg:top-24">
+          <section className="rounded-card bg-white p-6 shadow-lift">
+            <h2 className="mb-5 text-2xl font-bold text-ink-900">Progress</h2>
+            <StatusTimeline order={order} />
+          </section>
+          <section className="rounded-card bg-white p-6 shadow-lift">
+            {order.fulfillmentType === "DELIVERY" ? (
+              <p className="flex gap-3 text-ink-600">
+                <MapPin className="mt-0.5 shrink-0 text-basket-500" size={18} aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold text-ink-900">
+                    {stopped ? "Was going to" : "Delivering to"} {order.deliveryName}
+                  </span>
+                  {order.deliveryStreetAddress}, {order.deliveryArea}, {order.deliveryCity}
+                  {order.deliveryLandmark ? ` (${formatLandmark(order.deliveryLandmark)})` : ""}
+                </span>
+              </p>
+            ) : (
+              <p className="flex gap-3 text-ink-600">
+                <MapPin className="mt-0.5 shrink-0 text-basket-500" size={18} aria-hidden="true" />
+                <span>
+                  <span className="block font-semibold text-ink-900">Pickup at {order.restaurantName}</span>
+                  {stopped ? "No need to go: this order won't be prepared." : `We'll show "Ready to collect" here when it's time to go.`}
+                </span>
+              </p>
+            )}
+            {stopped ? null : (
+              <p className="mt-4 flex gap-3 text-ink-600">
+                <Banknote className="mt-0.5 shrink-0 text-basket-500" size={18} aria-hidden="true" />
+                Cash on {order.fulfillmentType === "DELIVERY" ? "delivery" : "pickup"}. Exact change helps.
+              </p>
+            )}
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+/** Two-step cancel: the first tap asks, the second confirms. No modal needed. */
+function CancelControl({
+  order,
+  onCancelled,
+  accessToken,
+}: {
+  order: CustomerOrderDetail;
+  onCancelled: (order: CustomerOrderDetail) => void;
+  accessToken: string;
+}): ReactElement {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function confirm(): Promise<void> {
+    setBusy(true);
+    try {
+      onCancelled(await cancelOrder(accessToken, order.id));
+      toast.success("Order cancelled", { description: "The restaurant has been told. Nothing to pay." });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error));
+      setConfirming(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {confirming ? (
+        <motion.div
+          key="confirm"
+          className="flex items-center gap-2"
+          initial={{ opacity: 0, x: 16 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 16 }}
+        >
+          <span className="text-sm text-ink-600">Cancel this order?</span>
+          <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={busy}>
+            Keep it
+          </Button>
+          <Button size="sm" className="!bg-tomato-600 hover:!bg-tomato-600/90" onClick={() => void confirm()} disabled={busy}>
+            {busy ? "Cancelling…" : "Yes, cancel"}
+          </Button>
+        </motion.div>
+      ) : (
+        <motion.div key="ask" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            Cancel order
+          </Button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }): ReactElement {
+  return (
+    <div className="flex justify-between">
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{value}</dd>
     </div>
   );
 }

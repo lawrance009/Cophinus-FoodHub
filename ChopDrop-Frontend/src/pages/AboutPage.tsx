@@ -1,91 +1,135 @@
 import type { ReactElement } from "react";
-import type { LucideIcon } from "lucide-react";
-import { ArrowRight, Banknote, MapPinCheck, ShieldCheck, Store, Truck } from "lucide-react";
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 
+import { ToghuBand } from "../components/brand/ToghuBand";
 import { PublicPageLayout } from "../components/layout/PublicPageLayout";
+import { easeOutExpo, Reveal, Stagger, StaggerItem } from "../components/motion/primitives";
+import { ButtonLink } from "../components/ui/Button";
+import { useLocations } from "../lib/hooks/useLocations";
 import { publicRoutes } from "../routes/routes";
+import tote from "../assets/images/cophinus-tote.webp";
 
-const scopeItems = [
+const beliefs = [
   {
-    icon: MapPinCheck,
-    title: "Cameroon-first discovery",
-    text: "Customers browse approved restaurants by city and area."
+    title: "Your neighbourhood already cooks the best food.",
+    body: "Mama's ndolé down the road, the soya spot everyone argues about, the fish grilled by the beach. Cophinus puts those kitchens on your phone instead of chasing a franchise menu.",
   },
   {
-    icon: Store,
-    title: "Managed vendors",
-    text: "Restaurants are reviewed before marketplace listing."
+    title: "Paying should be the easy part.",
+    body: "No card, no wallet to top up. You pay cash when the food reaches you, or when you collect it.",
   },
   {
-    icon: Banknote,
-    title: "Cash on Delivery",
-    text: "V1 keeps payments simple with COD collection."
+    title: "You should know where your food is.",
+    body: "Every order shows each step as the kitchen works: confirmed, cooking, ready, on its way. No guessing, no calling to ask.",
   },
   {
-    icon: Truck,
-    title: "Order status tracking",
-    text: "Customers follow preparation and delivery status without live GPS claims."
+    title: "Kitchens should be able to trust us too.",
+    body: "Every restaurant is reviewed before it goes live, runs its own order board, and decides when it is open.",
   },
-  {
-    icon: ShieldCheck,
-    title: "Secure access",
-    text: "Email OTP and session controls protect customer, vendor, and admin accounts."
-  }
-] satisfies Array<{
-  icon: LucideIcon;
-  title: string;
-  text: string;
-}>;
+] as const;
 
 export function AboutPage(): ReactElement {
+  const locations = useLocations();
+
   return (
-    <PublicPageLayout mainClassName="bg-white">
-      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-14">
+    <PublicPageLayout>
+      {/* The name, explained. */}
+      <section className="mx-auto grid max-w-7xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:px-8 lg:pt-20">
         <div>
-          <p className="inline-flex rounded-chopdrop bg-[var(--gold-light)] px-3 py-2 text-sm font-extrabold text-[var(--gold-secondary)]">
-            Built by NexSolveX Team
-          </p>
-          <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-normal md:text-6xl">
-            Cophinus connects local food with everyday ordering.
-          </h1>
-          <p className="mt-5 max-w-xl text-base leading-7 text-[var(--text-secondary)]">
-            The marketplace focuses on trusted restaurant discovery, clear menus, single-restaurant carts, and managed
-            order fulfillment for Cameroon customers.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link
-              to={publicRoutes.restaurants}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-6 text-sm font-extrabold text-white"
-            >
-              Explore Restaurants
-              <ArrowRight aria-hidden="true" size={17} />
-            </Link>
-            <Link
-              to={publicRoutes.vendorApply}
-              className="inline-flex h-12 items-center justify-center rounded-chopdrop border border-[var(--green-primary)] px-6 text-sm font-extrabold text-[var(--green-primary)]"
-            >
-              Become a Vendor
-            </Link>
+          <motion.h1
+            className="text-display-xl font-extrabold text-ink-900"
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, ease: easeOutExpo }}
+          >
+            A basket for the whole market.
+          </motion.h1>
+          <motion.p
+            className="mt-6 max-w-xl text-xl leading-9 text-ink-600"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.9, ease: easeOutExpo, delay: 0.12 }}
+          >
+            <em className="font-display not-italic text-forest-800">Cophinus</em> is the old word for a woven basket, the kind
+            carried home from the market full of everything good. We are building that basket for Cameroon, filled by the
+            kitchens in your own neighbourhood.
+          </motion.p>
+        </div>
+        <motion.img
+          src={tote}
+          alt="A Cophinus tote bag full of fresh food"
+          className="mx-auto w-full max-w-sm rounded-stage shadow-float"
+          initial={{ y: -60, rotate: -8, opacity: 0 }}
+          animate={{ y: 0, rotate: -3, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 120, damping: 13, delay: 0.2 }}
+        />
+      </section>
+
+      {/* What we believe. */}
+      <section className="bg-forest-950 text-leaf-50">
+        <ToghuBand height={20} />
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <Reveal>
+            <h2 className="max-w-2xl text-display-lg font-bold">Why we are building it.</h2>
+          </Reveal>
+          <div className="mt-14 grid gap-x-16 gap-y-12 md:grid-cols-2">
+            {beliefs.map((belief, index) => (
+              <Reveal key={belief.title} delay={index * 0.06}>
+                <h3 className="text-2xl font-bold leading-snug">{belief.title}</h3>
+                <p className="mt-3 max-w-lg text-lg leading-8 text-leaf-50/75">{belief.body}</p>
+              </Reveal>
+            ))}
           </div>
         </div>
+      </section>
 
-        <div className="grid gap-4">
-          {scopeItems.map((item) => {
-            const Icon = item.icon;
+      {/* Where we are. */}
+      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <Reveal>
+          <h2 className="max-w-2xl text-display-lg font-bold text-ink-900">From Douala to Maroua.</h2>
+          <p className="mt-4 max-w-xl text-lg text-ink-600">
+            {locations.length > 0 ? `${locations.length} cities and counting.` : "Cities across Cameroon."} Pick yours when you
+            search and we only show kitchens that can reach you.
+          </p>
+        </Reveal>
+        <Stagger className="mt-12 flex flex-wrap gap-x-10 gap-y-4">
+          {locations.map((location) => (
+            <StaggerItem key={location.city}>
+              <Link
+                to={`${publicRoutes.restaurants}?city=${encodeURIComponent(location.city)}`}
+                className="group block font-display text-[clamp(2rem,5vw,3.75rem)] font-extrabold leading-none text-forest-800 transition-colors hover:text-basket-500"
+                style={{ fontVariationSettings: '"wdth" 82' }}
+              >
+                {location.city}
+                <span className="mt-1 block font-sans text-sm font-normal text-ink-400 transition-colors group-hover:text-ink-600">
+                  {location.areas.slice(0, 3).join(", ")}
+                  {location.areas.length > 3 ? " and more" : ""}
+                </span>
+              </Link>
+            </StaggerItem>
+          ))}
+        </Stagger>
+      </section>
 
-            return (
-              <article key={item.title} className="grid grid-cols-[48px_1fr] gap-4 rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--green-light)] text-[var(--green-primary)]">
-                  <Icon aria-hidden="true" size={22} />
-                </span>
-                <span>
-                  <h2 className="text-lg font-extrabold tracking-normal">{item.title}</h2>
-                  <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">{item.text}</p>
-                </span>
-              </article>
-            );
-          })}
+      {/* Who builds it, and what to do next. */}
+      <section className="mx-auto max-w-7xl px-4 pb-24 sm:px-6 lg:px-8">
+        <div className="grid gap-10 rounded-stage bg-leaf-100 p-8 sm:p-12 lg:grid-cols-[1.4fr_1fr] lg:items-end">
+          <Reveal>
+            <h2 className="text-display-md font-bold text-ink-900">Hungry, or cooking?</h2>
+            <p className="mt-3 max-w-xl text-lg text-ink-600">
+              Cophinus is built in Cameroon by the NexSolveX team. Order from a kitchen near you, or put your own kitchen on
+              every phone in the city.
+            </p>
+          </Reveal>
+          <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+            <ButtonLink to={publicRoutes.restaurants} size="lg">
+              Find food near me
+            </ButtonLink>
+            <ButtonLink to={publicRoutes.vendorApply} variant="outline" size="lg">
+              Sell on Cophinus
+            </ButtonLink>
+          </div>
         </div>
       </section>
     </PublicPageLayout>

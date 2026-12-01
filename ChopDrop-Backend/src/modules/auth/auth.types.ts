@@ -8,6 +8,8 @@ export const otpPurposes = [
   "LOGIN",
   "REGISTRATION_VERIFY",
   "VENDOR_APPLICATION",
+  /** Staff (vendor, admin, super admin) sign-in. Stored as ADMIN_LOGIN in the database enum. */
+  "ADMIN_LOGIN",
 ] as const;
 export type OtpPurpose = (typeof otpPurposes)[number];
 

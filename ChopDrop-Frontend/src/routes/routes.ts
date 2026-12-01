@@ -7,7 +7,8 @@ export const publicRoutes = {
   checkout: "/checkout",
   auth: "/auth",
   about: "/about",
-  vendorApply: "/vendor/apply"
+  vendorApply: "/vendor/apply",
+  staffLogin: "/staff/login"
 } as const;
 
 export const customerRoutes = {

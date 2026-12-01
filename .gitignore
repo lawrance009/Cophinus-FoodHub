@@ -16,3 +16,6 @@ Thumbs.db
 
 # Local scratch
 .tmp/
+
+# Launch film renders (large binaries, kept out of git)
+docs/video/*.mp4

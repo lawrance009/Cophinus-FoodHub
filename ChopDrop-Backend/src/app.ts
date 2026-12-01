@@ -6,7 +6,9 @@ import { customerRouter } from "./modules/customers/customer.routes";
 import { healthRouter } from "./modules/health/health.routes";
 import { orderRouter } from "./modules/orders/order.routes";
 import { publicDiscoveryRouter } from "./modules/restaurants/public-discovery.routes";
+import { adminRouter } from "./modules/admin/admin.routes";
 import { vendorApplicationRouter } from "./modules/vendors/vendor-application.routes";
+import { vendorOperationsRouter } from "./modules/vendors/vendor-operations.routes";
 import { config } from "./shared/config/env";
 import { errorHandler } from "./shared/errors/error-handler";
 import { notFoundHandler } from "./shared/errors/not-found-handler";
@@ -43,6 +45,8 @@ export function createApp(): express.Express {
     `/api/${config.apiVersion}/vendor-applications`,
     vendorApplicationRouter,
   );
+  app.use(`/api/${config.apiVersion}/vendor`, vendorOperationsRouter);
+  app.use(`/api/${config.apiVersion}/admin`, adminRouter);
   app.use(`/api/${config.apiVersion}`, publicDiscoveryRouter);
 
   app.use(notFoundHandler);

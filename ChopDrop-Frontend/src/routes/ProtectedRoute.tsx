@@ -9,11 +9,14 @@ import { publicRoutes } from "./routes";
 type ProtectedRouteProps = {
   children: ReactElement;
   allowedRoles?: UserRole[];
+  /** Where anonymous visitors are sent. Partners sign in on their own page. */
+  signInPath?: string;
 };
 
 export function ProtectedRoute({
   children,
   allowedRoles,
+  signInPath = publicRoutes.auth,
 }: ProtectedRouteProps): ReactElement {
   const { isAuthenticated, status, user } = useAuth();
   const location = useLocation();
@@ -27,7 +30,7 @@ export function ProtectedRoute({
   }
 
   if (!isAuthenticated) {
-    const redirectTarget = `${publicRoutes.auth}?redirectTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
+    const redirectTarget = `${signInPath}?redirectTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`;
 
     return <Navigate to={redirectTarget} replace />;
   }

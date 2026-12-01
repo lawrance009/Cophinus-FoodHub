@@ -18,7 +18,7 @@ const columns = [
     title: "Sell",
     links: [
       { label: "Apply as a restaurant", href: publicRoutes.vendorApply },
-      { label: "Restaurant sign in", href: "/staff/login" },
+      { label: "Restaurant sign in", href: publicRoutes.staffLogin },
     ],
   },
   {
@@ -44,7 +44,7 @@ export function SiteFooter(): ReactElement {
           </div>
           {columns.map((column) => (
             <nav key={column.title} aria-label={column.title}>
-              <h2 className="font-display text-lg font-bold text-pepper-400">{column.title}</h2>
+              <h2 className="font-display text-lg font-bold text-leaf-50">{column.title}</h2>
               <ul className="mt-4 grid gap-2.5">
                 {column.links.map((link) => (
                   <li key={link.label}>

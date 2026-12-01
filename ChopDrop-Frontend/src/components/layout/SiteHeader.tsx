@@ -7,7 +7,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/auth/AuthContext";
 import { useCartUi } from "../../lib/cart/CartUiContext";
 import { useGuestCart } from "../../lib/cart/GuestCartContext";
-import { customerRoutes, publicRoutes } from "../../routes/routes";
+import { adminRoutes, customerRoutes, publicRoutes, vendorRoutes } from "../../routes/routes";
 import { Logo } from "../brand/Logo";
 import { easeOutExpo, springPop } from "../motion/primitives";
 import { ButtonLink } from "../ui/Button";
@@ -22,7 +22,11 @@ const navLinks = [
 export function SiteHeader(): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const { isAuthenticated, signOut } = useAuth();
+  const { isAuthenticated, signOut, user } = useAuth();
+  // Partners land in their own workspace, not the customer account pages.
+  const accountHref =
+    user?.role === "VENDOR" ? vendorRoutes.orders : user?.role === "ADMIN" || user?.role === "SUPER_ADMIN" ? adminRoutes.vendors : customerRoutes.dashboard;
+  const accountLabel = user && user.role !== "CUSTOMER" ? "Workspace" : "My account";
   const { itemCount } = useGuestCart();
   const { openDrawer, cartTargetRef, landedCount } = useCartUi();
   const basketControls = useAnimationControls();
@@ -89,8 +93,8 @@ export function SiteHeader(): ReactElement {
           <div className="hidden items-center gap-2 lg:flex">
             {isAuthenticated ? (
               <>
-                <ButtonLink to={customerRoutes.dashboard} variant="ghost" size="sm">
-                  My account
+                <ButtonLink to={accountHref} variant="ghost" size="sm">
+                  {accountLabel}
                 </ButtonLink>
                 <button
                   type="button"
@@ -159,7 +163,7 @@ export function SiteHeader(): ReactElement {
             transition={{ duration: 0.45, ease: easeOutExpo }}
           >
             <ul className="mx-auto grid max-w-7xl gap-1 px-4 py-4">
-              {[...navLinks, isAuthenticated ? { label: "My account", href: customerRoutes.dashboard } : { label: "Sign in", href: publicRoutes.auth }].map(
+              {[...navLinks, isAuthenticated ? { label: accountLabel, href: accountHref } : { label: "Sign in", href: publicRoutes.auth }].map(
                 (link, index) => (
                   <motion.li
                     key={link.label}

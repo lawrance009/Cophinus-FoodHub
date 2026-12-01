@@ -59,3 +59,36 @@ Status: In Development
 - Kept submitted applications pending review; application submission does not create a user or grant vendor access.
 - Connected the vendor application form to the API and stopped storing applicant contact details in browser local storage.
 - Added schema and API validation tests for normalization and rejection of client-supplied role/status fields.
+
+## Unreleased - Sprint R2 Customer Journey Scenes and Order Cancellation
+
+- Added `POST /api/v1/orders/:id/cancel` for customers, limited to `PLACED` orders, with row lock, status history, COD payment marked not collected, and audit log in one transaction.
+- Added a shared `transitionOrder` service and `withTransaction` helper that Sprint R3 vendor/admin commands will reuse.
+- Added cancellation tests: happy path, other customer's order (404), already accepted (409), concurrent cancels (one wins), and client-chosen status rejected.
+- Rebuilt restaurants, restaurant detail, food detail, cart, checkout, auth, and order detail screens with the Cophinus design and motion kit.
+- Order detail is now a tracking scene with an animated status timeline and a simulated route map labelled as not live GPS.
+- Added a two-step cancel control on order detail and a "Resend code" action on the OTP step.
+- Fixed parallel refresh-token requests logging users out (refresh is now single-flight).
+- Hardened the post-login redirect check against backslash and control-character open-redirect tricks.
+
+## Unreleased - Sprint R3 Vendor and Admin Operations
+
+- Added partner (vendor/admin) email-code sign-in that never reveals whether an email is a staff account.
+- Added the vendor order board with explicit kitchen commands, open/closed switch and dish availability, all scoped to the vendor's own restaurant.
+- Added admin review of vendor applications (approve creates vendor, profile and a closed restaurant pending review in one transaction) and restaurant approval.
+- Added migration 0005 for application review fields.
+- Added 14 tests for staff sign-in, role isolation, cross-restaurant 404s, invalid transitions (409) and admin review.
+- Added the "basket opens" opening scene, shown once per session and skippable.
+- Removed decorative labels and yellow tags across the site for a cleaner, cinematic look.
+- Customers now see the kitchen's reason when an order is rejected.
+
+## Unreleased - Sprint R4 Ready to Trade
+
+### Step 1: Vendor menu editor
+- Vendors can add, rename, reorder and remove menu sections, and add, edit (name, description, price, section) and remove dishes from `/vendor/menu`.
+- New API routes under `/api/v1/vendor/menu` (sections and items), all scoped to the vendor's own restaurant, run in a transaction that locks the restaurant row, and audited (price changes record old and new price).
+- Removing a dish or section is a soft delete; a section can only be removed once it is empty.
+- The frontend now shows the API's specific validation message (for example the price limits) instead of a generic one.
+- Fixed: the opening scene left page scrolling locked on the first visit of each browser session.
+- 9 new tests in `tests/vendor-menu.test.ts` (77 backend tests in total).
+

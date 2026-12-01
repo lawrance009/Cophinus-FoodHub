@@ -1,236 +1,113 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
-import type { LucideIcon } from "lucide-react";
-import { ArrowRight, ClipboardList, MapPin, ShoppingBag, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { EmptyState } from "../components/common/EmptyState";
-import { LoadingPanel } from "../components/common/LoadingPanel";
-import { PublicPageLayout } from "../components/layout/PublicPageLayout";
+import { AccountLayout } from "../components/account/AccountLayout";
+import { OrderRow } from "../components/account/OrderRow";
+import { Reveal } from "../components/motion/primitives";
+import { ButtonLink } from "../components/ui/Button";
+import { Skeleton } from "../components/ui/primitives";
 import { getCustomerDashboard } from "../lib/api/customer";
 import { getApiErrorMessage } from "../lib/api/errors";
 import { useAuth } from "../lib/auth/AuthContext";
-import { formatXaf } from "../lib/format";
 import { customerRoutes, publicRoutes } from "../routes/routes";
 import type { CustomerDashboard } from "../types/customer";
 
-type DashboardLoadState = "idle" | "loading" | "ready" | "error";
-
 export function CustomerDashboardPage(): ReactElement {
-  const { accessToken, status, user } = useAuth();
+  const { accessToken } = useAuth();
   const [dashboard, setDashboard] = useState<CustomerDashboard | null>(null);
-  const [loadState, setLoadState] = useState<DashboardLoadState>("idle");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!accessToken || user?.role !== "CUSTOMER") {
-      return undefined;
-    }
-
-    const token: string = accessToken;
-    let isMounted = true;
-
-    async function loadDashboard(): Promise<void> {
-      setLoadState("loading");
-      setError(null);
-
-      try {
-        const result = await getCustomerDashboard(token);
-
-        if (isMounted) {
-          setDashboard(result);
-          setLoadState("ready");
-        }
-      } catch (loadError) {
-        if (isMounted) {
-          setError(getApiErrorMessage(loadError));
-          setLoadState("error");
-        }
-      }
-    }
-
-    void loadDashboard();
-
+    if (!accessToken) return;
+    let active = true;
+    getCustomerDashboard(accessToken)
+      .then((result) => active && setDashboard(result))
+      .catch((loadError: unknown) => active && setError(getApiErrorMessage(loadError)));
     return () => {
-      isMounted = false;
+      active = false;
     };
-  }, [accessToken, user?.role]);
+  }, [accessToken]);
 
-  if (status === "checking") {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <LoadingPanel label="Checking account" />
-        </section>
-      </PublicPageLayout>
-    );
-  }
-
-  if (!accessToken) {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <EmptyState title="Sign in to view your account" message="Login or create a customer account first." icon={UserRound} />
-          <Link
-            to={`${publicRoutes.auth}?redirectTo=${encodeURIComponent(customerRoutes.dashboard)}`}
-            className="mx-auto mt-5 inline-flex h-12 items-center justify-center gap-2 rounded-chopdrop bg-[var(--green-primary)] px-5 text-sm font-extrabold text-white"
-          >
-            Login or Create Account
-            <ArrowRight aria-hidden="true" size={17} />
-          </Link>
-        </section>
-      </PublicPageLayout>
-    );
-  }
-
-  if (user?.role !== "CUSTOMER") {
-    return (
-      <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <EmptyState title="Customer account required" message="This dashboard is reserved for customer accounts." icon={UserRound} />
-        </section>
-      </PublicPageLayout>
-    );
-  }
+  const firstName = dashboard?.profile?.firstName;
 
   return (
-    <PublicPageLayout mainClassName="bg-[var(--gray-light)]">
-      <section className="bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <p className="inline-flex items-center gap-2 rounded-chopdrop bg-[var(--green-light)] px-3 py-2 text-sm font-extrabold text-[var(--green-primary)]">
-            <UserRound aria-hidden="true" size={16} />
-            Customer Account
-          </p>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-normal md:text-5xl">
-            {dashboard?.profile ? `Welcome, ${dashboard.profile.fullName}` : "Complete your customer profile"}
-          </h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)]">
-            Manage your Cophinus ordering profile, delivery addresses, and order history.
-          </p>
+    <AccountLayout title={firstName ? `Hello, ${firstName}.` : "Your account"}>
+      {error ? (
+        <p className="text-tomato-600">{error}</p>
+      ) : !dashboard ? (
+        <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <Skeleton className="h-72 rounded-card" />
+          <Skeleton className="h-72 rounded-card" />
         </div>
-      </section>
-
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:px-8">
-        {loadState === "loading" ? <LoadingPanel label="Loading dashboard" /> : null}
-        {loadState === "error" && error ? <EmptyState title="Account data unavailable" message={error} /> : null}
-
-        {loadState === "ready" && dashboard ? (
-          <>
-            <div className="grid gap-4 md:grid-cols-3">
-              <DashboardStat
-                icon={UserRound}
-                label="Profile"
-                value={dashboard.profile ? "Complete" : "Required"}
-                actionLabel={dashboard.profile ? "Edit Profile" : "Complete Profile"}
-                actionHref={customerRoutes.profile}
-              />
-              <DashboardStat
-                icon={MapPin}
-                label="Addresses"
-                value={dashboard.addressCount.toString()}
-                actionLabel="Manage Addresses"
-                actionHref={customerRoutes.addresses}
-              />
-              <DashboardStat
-                icon={ShoppingBag}
-                label="Active Orders"
-                value={dashboard.activeOrderCount.toString()}
-                actionLabel="View Orders"
-                actionHref={customerRoutes.orders}
-              />
+      ) : (
+        <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+          <Reveal as="section" className="rounded-card bg-white p-6 shadow-lift">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="text-2xl font-bold text-ink-900">Recent orders</h2>
+              {dashboard.recentOrders.length > 0 ? (
+                <Link to={customerRoutes.orders} className="text-sm font-semibold text-forest-800 hover:underline">
+                  See all
+                </Link>
+              ) : null}
             </div>
+            {dashboard.activeOrderCount > 0 ? (
+              <p className="mt-2 text-ink-600">
+                {dashboard.activeOrderCount === 1 ? "One order is" : `${dashboard.activeOrderCount} orders are`} on the go right now.
+              </p>
+            ) : null}
+            {dashboard.recentOrders.length > 0 ? (
+              <ul className="mt-4 divide-y divide-line">
+                {dashboard.recentOrders.map((order) => (
+                  <OrderRow key={order.id} order={order} />
+                ))}
+              </ul>
+            ) : (
+              <div className="mt-6">
+                <p className="text-ink-600">You haven't ordered yet. The kitchens near you are waiting.</p>
+                <ButtonLink to={publicRoutes.restaurants} className="mt-4">
+                  Find food near me
+                </ButtonLink>
+              </div>
+            )}
+          </Reveal>
 
-            <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
-              <section className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-                <h2 className="text-xl font-extrabold tracking-normal">Default delivery address</h2>
-                {dashboard.defaultAddress ? (
-                  <div className="mt-5 rounded-chopdrop bg-[var(--gray-light)] p-4">
-                    <p className="text-lg font-extrabold tracking-normal">{dashboard.defaultAddress.label}</p>
-                    <p className="mt-2 text-sm font-bold text-[var(--text-secondary)]">
-                      {dashboard.defaultAddress.area}, {dashboard.defaultAddress.city}
-                    </p>
-                    <p className="mt-3 text-sm leading-6 text-[var(--dark)]">{dashboard.defaultAddress.streetAddress}</p>
-                    <p className="mt-2 text-sm font-bold text-[var(--text-secondary)]">{dashboard.defaultAddress.phone}</p>
-                  </div>
-                ) : (
-                  <EmptyState title="No default address" message="Add a delivery address before checkout." icon={MapPin} />
-                )}
-              </section>
+          <div className="grid gap-6">
+            <Reveal as="section" delay={0.06} className="rounded-card bg-forest-900 p-6 text-leaf-50 shadow-lift">
+              <h2 className="text-xl font-bold">Delivering to</h2>
+              {dashboard.defaultAddress ? (
+                <>
+                  <p className="mt-3 font-display text-2xl font-bold">{dashboard.defaultAddress.label}</p>
+                  <p className="mt-1 text-leaf-50/80">
+                    {dashboard.defaultAddress.streetAddress}, {dashboard.defaultAddress.area}, {dashboard.defaultAddress.city}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-3 text-leaf-50/80">No address yet. Add one so riders know where to go.</p>
+              )}
+              <Link to={customerRoutes.addresses} className="mt-4 inline-block font-semibold text-pepper-400 hover:underline">
+                {dashboard.addressCount > 0 ? `Manage ${dashboard.addressCount} saved ${dashboard.addressCount === 1 ? "address" : "addresses"}` : "Add an address"}
+              </Link>
+            </Reveal>
 
-              <section className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <h2 className="text-xl font-extrabold tracking-normal">Recent orders</h2>
-                  <span className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--green-primary)]">
-                    <ClipboardList aria-hidden="true" size={17} />
-                    {dashboard.recentOrders.length} shown
-                  </span>
-                </div>
-                {dashboard.recentOrders.length > 0 ? (
-                  <div className="mt-5 grid gap-3">
-                    {dashboard.recentOrders.map((order) => (
-                      <article key={order.id} className="grid gap-3 rounded-chopdrop border border-[var(--gray-border)] p-4 sm:grid-cols-[1fr_auto]">
-                        <div>
-                          <h3 className="text-base font-extrabold tracking-normal">{order.orderNumber}</h3>
-                          <p className="mt-1 text-sm font-semibold text-[var(--text-secondary)]">{order.restaurantName}</p>
-                          <Link
-                            to={customerRoutes.orderDetail.replace(":id", order.id)}
-                            className="mt-2 inline-flex text-sm font-extrabold text-[var(--green-primary)]"
-                          >
-                            View details
-                          </Link>
-                        </div>
-                        <div className="text-left sm:text-right">
-                          <p className="text-sm font-extrabold text-[var(--green-primary)]">{formatXaf(order.totalXaf)}</p>
-                          <p className="mt-1 text-xs font-bold text-[var(--text-secondary)]">{order.status}</p>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState title="No orders yet" message="Your placed orders will appear here." icon={ClipboardList} />
-                )}
-              </section>
-            </div>
-          </>
-        ) : null}
-      </section>
-    </PublicPageLayout>
-  );
-}
-
-function DashboardStat({
-  actionHref,
-  actionLabel,
-  icon: Icon,
-  label,
-  value
-}: {
-  actionHref?: string;
-  actionLabel?: string;
-  icon: LucideIcon;
-  label: string;
-  value: string;
-}): ReactElement {
-  return (
-    <article className="rounded-chopdrop border border-[var(--gray-border)] bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--green-light)] text-[var(--green-primary)]">
-          <Icon aria-hidden="true" size={20} />
-        </span>
-        <span>
-          <span className="block text-sm font-bold text-[var(--text-secondary)]">{label}</span>
-          <span className="mt-1 block text-2xl font-extrabold tracking-normal text-[var(--dark)]">{value}</span>
-        </span>
-      </div>
-      {actionHref && actionLabel ? (
-        <Link
-          to={actionHref}
-          className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-chopdrop border border-[var(--gray-border)] px-4 text-sm font-extrabold text-[var(--dark)]"
-        >
-          {actionLabel}
-          <ArrowRight aria-hidden="true" size={16} />
-        </Link>
-      ) : null}
-    </article>
+            <Reveal as="section" delay={0.12} className="rounded-card bg-white p-6 shadow-lift">
+              <h2 className="text-xl font-bold text-ink-900">Your details</h2>
+              {dashboard.profile ? (
+                <p className="mt-3 text-ink-600">
+                  {dashboard.profile.fullName}
+                  <br />
+                  {dashboard.profile.phone}
+                </p>
+              ) : (
+                <p className="mt-3 text-ink-600">Add your name and phone so kitchens can reach you.</p>
+              )}
+              <Link to={customerRoutes.profile} className="mt-4 inline-block font-semibold text-forest-800 hover:underline">
+                {dashboard.profile ? "Edit details" : "Add details"}
+              </Link>
+            </Reveal>
+          </div>
+        </div>
+      )}
+    </AccountLayout>
   );
 }

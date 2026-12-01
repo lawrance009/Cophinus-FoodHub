@@ -20,8 +20,12 @@ import { ProfilePage } from "../pages/ProfilePage";
 import { RestaurantDetailPage } from "../pages/RestaurantDetailPage";
 import { RestaurantsPage } from "../pages/RestaurantsPage";
 import { VendorApplyPage } from "../pages/VendorApplyPage";
+import { StaffLoginPage } from "../pages/StaffLoginPage";
+import { AdminReviewPage } from "../pages/admin/AdminReviewPage";
+import { VendorMenuPage } from "../pages/vendor/VendorMenuPage";
+import { VendorOrdersPage } from "../pages/vendor/VendorOrdersPage";
 import { ProtectedRoute } from "./ProtectedRoute";
-import { customerRoutes, publicRoutes } from "./routes";
+import { adminRoutes, customerRoutes, publicRoutes, vendorRoutes } from "./routes";
 
 export function AppRouter(): ReactElement {
   return (
@@ -109,6 +113,31 @@ function AppRoutes(): ReactElement {
           element={
             <ProtectedRoute allowedRoles={["CUSTOMER"]}>
               <AddressesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path={publicRoutes.staffLogin} element={<StaffLoginPage />} />
+        <Route
+          path={vendorRoutes.orders}
+          element={
+            <ProtectedRoute allowedRoles={["VENDOR"]} signInPath={publicRoutes.staffLogin}>
+              <VendorOrdersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={vendorRoutes.menu}
+          element={
+            <ProtectedRoute allowedRoles={["VENDOR"]} signInPath={publicRoutes.staffLogin}>
+              <VendorMenuPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path={adminRoutes.vendors}
+          element={
+            <ProtectedRoute allowedRoles={["ADMIN", "SUPER_ADMIN"]} signInPath={publicRoutes.staffLogin}>
+              <AdminReviewPage />
             </ProtectedRoute>
           }
         />
