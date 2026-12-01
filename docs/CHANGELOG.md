@@ -118,3 +118,12 @@ Status: In Development
 - Admins now land on Today after signing in.
 - 8 new backend tests (94 in total).
 
+### Step 6: Ready to scale
+- The API can run as several identical instances behind a load balancer.
+- `TRUST_PROXY` makes client IPs correct behind the load balancer.
+- Rate limits per route: the general limit, plus a strict limit per IP and email on every route that sends or checks an email code. With `REDIS_URL` all instances share the counters.
+- Public browsing answers are cached (30 seconds, shared in Redis) and cleared the moment a kitchen changes its menu, a dish, a photo or its open status, or an admin approves or suspends a kitchen. Browsers get `Cache-Control` and ETags.
+- Graceful shutdown: readiness turns red first, in-flight requests finish, then connections close. Readiness also checks Redis.
+- `deploy/`: Dockerfiles, Nginx load balancer config and a docker-compose setup with 2 API instances, PostgreSQL, Redis, MinIO photo storage and Mailpit for emails. `docs/DEPLOYMENT.md` rewritten; `docs/ARCHITECTURE.md` shows the scaled design.
+- 8 new tests (102 backend tests in total).
+

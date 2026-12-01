@@ -15,7 +15,8 @@ import { config } from "./shared/config/env";
 import { errorHandler } from "./shared/errors/error-handler";
 import { notFoundHandler } from "./shared/errors/not-found-handler";
 import { logger } from "./shared/logging/logger";
-import { apiRateLimiter } from "./shared/middleware/rate-limit";
+import { cachePublicResponses } from "./shared/cache/public-cache";
+import { authLimitedPaths, createApiRateLimiter, createAuthRateLimiter } from "./shared/middleware/rate-limit";
 import { requestIdMiddleware } from "./shared/middleware/request-id";
 import { securityMiddleware } from "./shared/middleware/security";
 
@@ -23,6 +24,9 @@ export function createApp(): express.Express {
   const app = express();
 
   app.disable("x-powered-by");
+  // Behind a load balancer the client's address arrives in X-Forwarded-For. Trust exactly as many
+  // hops as there are proxies (TRUST_PROXY), never more, or clients could fake their IP.
+  app.set("trust proxy", config.trustProxy);
 
   app.use(requestIdMiddleware);
   app.use(
@@ -37,7 +41,11 @@ export function createApp(): express.Express {
   app.use(securityMiddleware);
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: false, limit: "1mb" }));
-  app.use(apiRateLimiter);
+  app.use(createApiRateLimiter());
+  app.post(
+    authLimitedPaths.map((path) => `/api/${config.apiVersion}${path}`),
+    createAuthRateLimiter(),
+  );
 
   // Local photo storage (development). Production serves photos from object storage.
   if (config.storageDriver === "local") {
@@ -63,7 +71,7 @@ export function createApp(): express.Express {
   );
   app.use(`/api/${config.apiVersion}/vendor`, vendorOperationsRouter);
   app.use(`/api/${config.apiVersion}/admin`, adminRouter);
-  app.use(`/api/${config.apiVersion}`, publicDiscoveryRouter);
+  app.use(`/api/${config.apiVersion}`, cachePublicResponses(), publicDiscoveryRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

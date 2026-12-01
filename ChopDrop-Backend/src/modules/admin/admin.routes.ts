@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { authenticateRequest } from "../../shared/middleware/authenticate";
 import { requireRoles } from "../../shared/middleware/authorize";
+import { invalidatePublicCache } from "../../shared/cache/public-cache";
 import { notifyVendor } from "../../shared/email/email.service";
 import { AppError } from "../../shared/errors/app-error";
 import { successResponse } from "../../shared/responses/api-response";
@@ -131,6 +132,7 @@ adminRouter.post(
   validateRequest({ params: idParamsSchema, body: emptyBodySchema }),
   async (request, response) => {
     const restaurant = await approveRestaurant(getId(request), getAdmin(request), auditOf(request));
+    await invalidatePublicCache();
     const emailStatus = await notifyVendor({
       kind: "RESTAURANT_LIVE",
       email: restaurant.vendorEmail,
@@ -178,6 +180,7 @@ adminRouter.post(
   async (request, response) => {
     const { reason } = request.body as z.infer<typeof suspendBodySchema>;
     const result = await setAccountSuspended(getId(request), true, reason, getAdmin(request), auditOf(request));
+    await invalidatePublicCache(); // a suspended vendor's kitchen may have just closed
     response.status(200).json(successResponse({ account: result }));
   },
 );

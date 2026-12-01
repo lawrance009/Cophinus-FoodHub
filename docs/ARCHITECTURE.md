@@ -51,6 +51,37 @@ flowchart LR
   API --> Logs[Structured Logs]
 ```
 
+## Scaled Deployment (Sprint R4 step 6)
+
+```mermaid
+flowchart LR
+  Browser[Customers, kitchens, admins] --> LB[Nginx load balancer and website]
+  LB -->|/api, least connections| API1[API instance 1]
+  LB --> API2[API instance 2]
+  LB -->|/media| Store[(S3-compatible photo storage)]
+  API1 --> PG[(PostgreSQL)]
+  API2 --> PG
+  API1 --> Redis[(Redis: rate limits, public cache)]
+  API2 --> Redis
+  API1 --> Store
+  API2 --> Store
+  API1 --> SMTP[SMTP]
+  API2 --> SMTP
+```
+
+- API instances are stateless and interchangeable; add more behind the load balancer as traffic grows.
+- `TRUST_PROXY` tells Express how many proxies to trust in `X-Forwarded-For`, so rate limits see the
+  customer's real IP.
+- Rate limits: a general per-IP limit on every request, and a strict limit per IP and email on every
+  route that sends or checks an email code (8 per 15 minutes by default). Counters live in Redis so all
+  instances share them; if Redis is briefly down, requests are let through and the problem is logged.
+- Public browsing (`/locations`, `/categories`, `/featured-meals`, `/restaurants`, `/restaurants/:slug`,
+  `/food/:id`) is cached for `CACHE_TTL_SECONDS` (30 s) in Redis, keyed by a version number. Menu edits,
+  dish switches, photos, kitchen open/close, kitchen approval and vendor suspension bump the version,
+  so customers see the change on their next request. Browsers get `Cache-Control` and ETags (304s).
+- Readiness turns red during shutdown so the load balancer drains the instance before it stops.
+- Setup and commands: `docs/DEPLOYMENT.md`.
+
 ## Request Lifecycle
 
 ```mermaid

@@ -101,7 +101,7 @@ carts, reviews and promotions.
 | 3. Mobile Money + COD | Paused: waiting for client answers (see docs/CLIENT_DECISIONS.md, section 1) |
 | 4. Applicant emails | Done: approve, reject and restaurant-live emails, admin sees delivery status, tests |
 | 5. Admin oversight | Done: API, 8 tests, redesigned admin room (Today dial, Orders tickets, Customers, Record), browser-checked |
-| 6. Scale | Not started |
+| 6. Scale | Done: shared rate limits, public cache, trust proxy, graceful drain, Docker + Nginx setup, 8 tests. Docker setup not yet run (no Docker on the dev machine) |
 | 7. Launch readiness | Not started |
 
 ## How to test
@@ -167,3 +167,16 @@ carts, reviews and promotions.
    happened, who did it, or dates. "This account's record" shows only that person's history.
 7. Check the guard: an admin cannot suspend their own account.
 8. Automated: `npm test` in `ChopDrop-Backend` (94 tests).
+
+### Step 6: Scale
+1. Cache: open http://localhost:4000/api/v1/restaurants/mama-rose-kitchen twice. In the browser's
+   developer tools (Network tab) the second answer has `X-Cache: HIT`.
+2. As the Mama Rose vendor, switch a dish off on **Menu**. Reload the restaurant page: the dish is off
+   at once (`X-Cache: MISS`), not 30 seconds later.
+3. Sign-in limit: on the customer sign-in page, press "send code" for the same email 9 times in a
+   row. Every press counts, including the ones the 60-second resend wait turns away, so the 9th is
+   refused with "Too many attempts for this email. Wait 15 minutes, then try again." A different email
+   from the same computer still works.
+4. Load balancer (needs Docker Desktop): follow "Try the scaled setup on one machine" in
+   `docs/DEPLOYMENT.md`, then `docker compose stop api1` and keep using the site.
+5. Automated: `npm test` in `ChopDrop-Backend` (102 tests).

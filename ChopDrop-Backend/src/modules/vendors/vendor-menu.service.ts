@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 
 import type { PoolClient } from "pg";
 
+import { invalidatePublicCache } from "../../shared/cache/public-cache";
 import { getDatabasePool } from "../../shared/database/postgres";
 import type { QueryExecutor } from "../../shared/database/query-executor";
 import { withTransaction } from "../../shared/database/transaction";
@@ -367,13 +368,16 @@ async function removeStoredFile(url: string | null): Promise<void> {
 /* -------------------------------- helpers --------------------------------- */
 
 async function menuWrite<T>(actor: MenuActor, work: (client: PoolClient) => Promise<T>): Promise<T> {
-  return withTransaction(async (client) => {
+  const result = await withTransaction(async (client) => {
     const locked = await client.query(`select 1 from restaurants where id = $1 for update`, [actor.restaurantId]);
     if (!locked.rowCount) {
       throw new AppError(404, "RESTAURANT_NOT_FOUND", "Restaurant was not found.");
     }
     return work(client);
   });
+  // After commit, so the next customer request reads the change.
+  await invalidatePublicCache();
+  return result;
 }
 
 async function findSection(

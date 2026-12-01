@@ -29,6 +29,12 @@ const envSchema = z
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+    RATE_LIMIT_AUTH_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
+    RATE_LIMIT_AUTH_MAX: z.coerce.number().int().positive().default(8),
+    REDIS_URL: z.string().trim().url().optional(),
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(30),
+    SHUTDOWN_DRAIN_MS: z.coerce.number().int().min(0).max(60_000).default(0),
     AUTH_TOKEN_SECRET: z.string().trim().min(32).optional(),
     AUTH_ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
     AUTH_REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
@@ -138,6 +144,14 @@ export const config = {
   logLevel: parsedEnv.data.LOG_LEVEL,
   rateLimitWindowMs: parsedEnv.data.RATE_LIMIT_WINDOW_MS,
   rateLimitMax: parsedEnv.data.RATE_LIMIT_MAX,
+  rateLimitAuthWindowMs: parsedEnv.data.RATE_LIMIT_AUTH_WINDOW_MS,
+  rateLimitAuthMax: parsedEnv.data.RATE_LIMIT_AUTH_MAX,
+  redisUrl: parsedEnv.data.REDIS_URL,
+  /** How many proxies (load balancer, CDN) sit in front of the API; 0 when it is reached directly. */
+  trustProxy: parsedEnv.data.TRUST_PROXY,
+  cacheTtlSeconds: parsedEnv.data.CACHE_TTL_SECONDS,
+  /** Time to keep serving after SIGTERM while the load balancer notices readiness went red. */
+  shutdownDrainMs: parsedEnv.data.SHUTDOWN_DRAIN_MS,
   authTokenSecret:
     parsedEnv.data.AUTH_TOKEN_SECRET ?? "development-only-chopdrop-auth-secret-change-before-production",
   authAccessTokenTtlMinutes: parsedEnv.data.AUTH_ACCESS_TOKEN_TTL_MINUTES,

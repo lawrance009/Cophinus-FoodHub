@@ -7,6 +7,8 @@ import {
   closeDatabasePool,
 } from "./shared/database/postgres";
 import { logger } from "./shared/logging/logger";
+import { setDraining } from "./modules/health/health.controller";
+import { closeRedis, connectRedis } from "./shared/redis/redis";
 
 const greenCheck = "\u001B[32m\u2713\u001B[0m";
 
@@ -34,6 +36,9 @@ export async function startServer(): Promise<Server> {
     "Database connected successfully",
   );
   console.log(`${greenCheck} Database connected successfully`);
+
+  // Before createApp(): the rate limiters and cache pick Redis up when they are built.
+  await connectRedis();
 
   const app = createApp();
   const server = createServer(app);
@@ -77,15 +82,28 @@ export async function startServer(): Promise<Server> {
 
 function registerShutdownHandlers(server: Server): void {
   const shutdown = (signal: NodeJS.Signals): void => {
-    logger.info({ signal }, "Shutdown signal received");
+    logger.info({ signal, drainMs: config.shutdownDrainMs }, "Shutdown signal received");
 
+    // 1. Readiness goes red so the load balancer stops routing here,
+    // 2. requests already in flight keep being served for SHUTDOWN_DRAIN_MS,
+    // 3. then the server stops accepting, idle keep-alive sockets close, and the pools close.
+    setDraining(true);
+    setTimeout(() => closeEverything(), config.shutdownDrainMs).unref();
+
+    setTimeout(() => {
+      logger.error("Forced shutdown timeout reached");
+      process.exit(1);
+    }, config.shutdownDrainMs + 10000).unref();
+  };
+
+  const closeEverything = (): void => {
     server.close((error?: Error) => {
       if (error) {
         logger.error({ error }, "Failed to close HTTP server cleanly");
         process.exit(1);
       }
 
-      void closeDatabasePool()
+      void Promise.all([closeDatabasePool(), closeRedis()])
         .then(() => {
           logger.info("Shutdown complete");
           process.exit(0);
@@ -95,11 +113,7 @@ function registerShutdownHandlers(server: Server): void {
           process.exit(1);
         });
     });
-
-    setTimeout(() => {
-      logger.error("Forced shutdown timeout reached");
-      process.exit(1);
-    }, 10000).unref();
+    server.closeIdleConnections();
   };
 
   process.once("SIGTERM", shutdown);

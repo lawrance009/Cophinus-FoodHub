@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { invalidatePublicCache } from "../../shared/cache/public-cache";
 
 import { withTransaction } from "../../shared/database/transaction";
 import { AppError } from "../../shared/errors/app-error";
@@ -97,6 +98,7 @@ export async function setRestaurantStatusController(request: Request, response: 
     );
     return { ...current, operationalStatus: body.operationalStatus };
   });
+  await invalidatePublicCache();
 
   response.status(200).json(successResponse({ restaurant }));
 }
