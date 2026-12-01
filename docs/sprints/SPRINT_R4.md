@@ -98,7 +98,7 @@ carts, reviews and promotions.
 |---|---|
 | 1. Vendor menu editor | Done: API, page, 9 tests, browser-checked |
 | 2. Dish photos | Done: API, storage interface, photo picker, 5 tests, browser-checked |
-| 3. Mobile Money + COD | Not started (needs decision) |
+| 3. Mobile Money + COD | Paused: waiting for client answers (see docs/CLIENT_DECISIONS.md, section 1) |
 | 4. Applicant emails | Done: approve, reject and restaurant-live emails, admin sees delivery status, tests |
 | 5. Admin oversight | Not started |
 | 6. Scale | Not started |
