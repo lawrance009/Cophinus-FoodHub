@@ -1,14 +1,18 @@
-# Cophinus: How to Test Everything (Sprints R1–R3)
+# Cophinus V1: How to Test Everything
 
-A step-by-step walk-through of every feature built so far, written so anyone on the team can
-follow it on their own computer. Each part says **what to do** and **what you should see**.
-If what you see is different, note the step number and send it back.
+A step-by-step walk-through of the whole system as a **customer**, a **kitchen (vendor)** and an
+**admin**, covering everything built up to Sprint R4 step 6. Each step says **what to do** and
+**what you should see**. If what you see is different, write down the step number (for example
+"B7") and what happened.
 
-Time needed: about 45 minutes for the whole guide.
+Time needed: about 1 hour 15 minutes for the whole guide, or 20 to 30 minutes per role.
+
+Not in this guide yet: Mobile Money (waiting for the client's decisions, see
+`docs/CLIENT_DECISIONS.md`) and the Docker load-balancer setup (see `docs/DEPLOYMENT.md`).
 
 ---
 
-## Part 0: Start the app
+## Part 0: Start everything
 
 You need PostgreSQL running (it already is on this computer) and two terminal windows.
 
@@ -16,12 +20,12 @@ You need PostgreSQL running (it already is on this computer) and two terminal wi
 
 ```powershell
 cd "C:\Users\George T. Barclay\OneDrive\Desktop\ChopDrop\ChopDrop-Backend"
-npm run db:migrate
+npm run db:migrate:tsx
 npm run dev:tsx
 ```
 
-You should see `Applied migration 0005_vendor_application_review.sql` the first time (or
-`Skipping…` lines after that), then the API listening on port **4000**.
+The first time, you see `Applied migration 0006_admin_oversight_indexes.sql` (later runs say
+`Skipping…`), then the API starts on port **4000**.
 
 **Terminal 2: the website (frontend)**
 
@@ -32,194 +36,300 @@ npm run dev
 
 Open **http://localhost:5173** in Chrome.
 
-### About sign-in codes
+### Sign-in codes
 
-Cophinus has no passwords. Every sign-in emails a 6-digit code. On this development setup,
-the code is also shown on the screen in a small yellow box labelled **Dev code**, with a
-**Fill it in** button. (That box never appears on the live site.) The code is also printed in
-Terminal 1.
+Cophinus has no passwords. Every sign-in sends a 6-digit code by email. In development the code
+also appears on the screen in a small yellow **Dev code** box with a **Fill it in** button, and
+it is printed in Terminal 1. (The box never appears on the live site.) Emails such as "you are
+approved" are not sent in development; Terminal 1 logs a line naming each one instead.
 
 ### Test accounts already in the database
 
-| Who | Email | Signs in at |
+| Role | Email | Sign in at |
 |---|---|---|
-| Customer | `amina.customer@chopdrop.test` (also `clarisse.`, `daniel.`…) | `/auth` |
-| Vendor, Mama Rose Kitchen (Douala) | `mamarose.vendor@chopdrop.test` | `/staff/login` |
-| Vendor, Soya Palace (Douala) | `soya.vendor@chopdrop.test` | `/staff/login` |
-| Super admin | `superadmin@chopdrop.test` | `/staff/login` |
+| Customer | `amina.customer@chopdrop.test` (also `clarisse.`, `daniel.`, `esther.`…) | http://localhost:5173/auth |
+| Kitchen: Mama Rose Kitchen, Douala | `mamarose.vendor@chopdrop.test` | http://localhost:5173/staff/login |
+| Kitchen: Soya Palace, Douala | `soya.vendor@chopdrop.test` | http://localhost:5173/staff/login |
+| Super admin | `superadmin@chopdrop.test` | http://localhost:5173/staff/login |
 
-**Tip:** use one normal Chrome window for the customer and one **Incognito** window
-(Ctrl+Shift+N) for the vendor or admin, so you can watch both sides at once.
+### Use three windows
+
+You will watch the customer, the kitchen and the admin react to each other, so open:
+
+- **Window 1, Customer:** a normal Chrome window.
+- **Window 2, Kitchen:** an Incognito window (Ctrl+Shift+N).
+- **Window 3, Admin:** a second Chrome profile, or Microsoft Edge.
+
+(Two Incognito windows share one sign-in, so the kitchen and the admin need different browsers
+or profiles.)
 
 ---
 
-## Part 1: The opening scene
+## Part A: Customer
 
-1. Open **http://localhost:5173** in a fresh Incognito window.
-2. **You should see**, over about 2.5 seconds: orange and green strips weave across the screen
-   into a basket pattern → the Cophinus basket drops into a green circle → the letters of
-   "Cophinus" drop in one by one → "The market in one basket" fades in → the strips slide away
-   in alternating directions and the homepage is revealed.
-3. Reload the page. **It should not play again.** It plays once per browser session.
-4. Close the Incognito window, open a new one, load the site, and **click anywhere** while it
-   plays. **It should skip straight to the homepage.** Pressing any key also skips it.
-5. *Accessibility check (optional):* in Windows Settings → Accessibility → Visual effects, turn
-   **Animation effects** off, then open a new Incognito window. The scene should not play at all.
+### A1. First visit
 
-## Part 2: The cleaner design
+1. In Window 1 open **http://localhost:5173**.
+   **See:** the opening scene: strips weave into a basket, the Cophinus name drops in, then the
+   homepage appears. Click anywhere to skip it.
+2. Reload the page. **See:** the scene does not play again (once per browser session).
+3. Scroll the homepage: the hero with a dish, **How it works**, the cities, and the footer.
 
-Check that the small coloured labels above headings are gone:
+### A2. Find food
 
-1. **Homepage hero:** the dish in the circle no longer has the yellow name/price tag or the
-   white restaurant tag next to it.
-2. **How it works** (top menu): the four steps have their icons and the drawn line, with no
-   little yellow number badges.
-3. **Restaurants list:** cards no longer carry an "Open now" pill. A closed kitchen shows
-   "Closed right now" along the bottom of its photo, and the photo is greyed.
-4. **Dish cards:** the price is plain green text, not in a yellow pill.
-5. **Footer:** column titles (Eat / Sell / Cophinus) are cream, not yellow.
+1. In the homepage search, pick **Douala** and an area, type *ndolé*, press **Find food**.
+   **See:** the restaurants list, filtered.
+2. Click **Restaurants** in the top menu, then a city. **See:** only that city's kitchens. A
+   closed kitchen is greyed with "Closed right now".
+3. Open **Mama Rose Kitchen**. **See:** a big photo header, the name animating in, and menu
+   tabs that stay at the top and highlight the section you are reading.
+4. Click a dish name. **See:** the dish page with its photo, price and description.
 
-### Redesigned pages
+### A3. Basket
 
-6. **About** (top menu): "A basket for the whole market." with the tote photo, a dark
-   "Why we are building it." section, then **"From Douala to Maroua."**, a wall of all 13
-   cities in large type. Click any city: the restaurants list opens filtered to that city.
-7. **Sell on Cophinus:** "Your kitchen, on every phone in the city." On the left, a four-step
-   journey (Apply → Confirm your email → We review → Open your kitchen) whose line fills as
-   you scroll. On the right, the form. **City** and **Neighbourhood** are now dropdowns, and
-   the neighbourhood list changes when you pick a city. After the email code you get an
-   "Application received" screen with a check mark.
-8. **Your account** (sign in as a customer, then **My account**): "Hello, Amina." and a tab bar
-   (**Overview · Orders · Profile · Addresses**) where the dark highlight slides between tabs.
-   - *Overview:* recent orders with plain statuses ("Waiting for the kitchen", "Enjoy your
-     meal"), a dark "Delivering to" card, and your details.
-   - *Orders:* split into **On the go** and **Earlier**. Click any row to open the tracker.
-   - *Profile:* **Save details** stays disabled until you change something.
-   - *Addresses:* your default address is the dark card. **Remove** asks "Yes, remove it"
-     before deleting. **Add an address** opens the form with city and neighbourhood dropdowns.
-9. **404:** go to any made-up address, e.g. `http://localhost:5173/nothing-here`. You see
-   "This basket is empty." with a bouncing basket.
+1. On the dish page press **+** twice. **See:** the quantity and the price on the button
+   change. Click **Add for …**. **See:** the photo flies into the basket icon.
+2. Back on the restaurant, press **+** on another dish. **See:** the green "View basket" bar
+   rises from the bottom.
+3. Open the basket. Change a quantity, then remove a dish with the bin icon.
+   **See:** the totals update immediately.
 
-## Part 3: Customer journey
+### A4. Create an account
 
-1. Click **Restaurants** → open **Mama Rose Kitchen**.
-   **See:** a large photo header that zooms slightly as you scroll; the kitchen name animates in
-   word by word; sticky menu tabs that highlight the section you are reading.
-2. Click a dish's **+** button. **See:** the dish photo flies into the basket in the header and
-   the basket wobbles. A green bar "View basket" rises from the bottom.
-3. Open a dish (click its name). On the dish page, press **+** twice.
-   **See:** the number and the price on the orange button roll to the new values.
-   Click **Add for …**. The photo flies to the basket.
-4. Click the basket icon → **View basket**.
-   **See:** your dishes, quantity buttons, a bin icon to remove a dish, and a summary card.
-   The delivery fee shows as an *estimate*; pickup is free.
-5. Click **Sign in to check out**.
-6. On the sign-in page, choose **Create account**, fill in a name, a made-up email
-   (e.g. `yourname+test1@example.com`) and a phone like `+237650000001`, then **Create account**.
-   **See:** "Check your email", a countdown "Code expires in…", "Resend in…", and the Dev code box.
-7. Click **Fill it in**, then **Verify and continue**. You land on **Checkout**.
-8. Choose **I'll pick it up** (the delivery fee disappears) and **Place order**.
-   **See:** the order page with the headline "Waiting for the kitchen", a progress line with
-   five steps, and a map panel clearly marked **"Simulated view, not live GPS"**.
+1. In the basket click **Sign in to check out**.
+2. Choose **Create account**. Enter a name, an email you make up (for example
+   `tester1@example.com`) and a phone such as `+237650000001`. Press **Create account**.
+   **See:** "Check your email", a countdown, and the yellow **Dev code** box.
+3. Wrong-code check: type `000000` and verify. **See:** a clear error. After 3 wrong codes the
+   code stops working and you must request a new one.
+4. Press **Fill it in**, then **Verify and continue**. **See:** you land on **Checkout**.
 
-**Keep this tab open.** You will watch it change in Part 5.
+### A5. Place a delivery order
 
-## Part 4: Customer cancels an order
+1. Choose **Deliver to me**. **See:** "500 XAF delivery fee" added to the total.
+2. Add a delivery address (city and neighbourhood are dropdowns; the neighbourhoods change when
+   you pick a city).
+3. Press **Place order**.
+   **See:** the order page: "Waiting for the kitchen", a progress line, and a map marked
+   **"Simulated view, not live GPS"**.
+4. **Keep this tab open.** You will watch it move in Part B.
 
-1. Place a **second** pickup order (repeat steps 2, 4 and 8 of Part 3).
-2. On its order page, click **Cancel order** → **Yes, cancel**.
-3. **See:** headline changes to "Order cancelled", total is struck through and labelled
-   "Total (not charged)", the message "You cancelled this order. Nothing to pay.", and no
-   "cash on pickup" instructions.
-4. Refresh the page. It stays cancelled. The **Cancel order** button no longer appears.
+### A6. Place a pickup order and cancel it
 
-*Rule being tested:* a customer can only cancel while the order is still waiting for the
-kitchen. Once the kitchen accepts (Part 5), the button disappears and the server refuses.
+1. Add a dish from Mama Rose Kitchen again, check out with **I'll pick it up** (no delivery
+   fee), and place the order.
+2. On its page click **Cancel order**, then **Yes, cancel**.
+   **See:** "Order cancelled", the total struck through as "not charged", no payment
+   instructions.
+3. Refresh. It stays cancelled and the **Cancel order** button is gone.
 
-## Part 5: Vendor runs the kitchen
+*Rule:* a customer can only cancel while the order waits for the kitchen. After the kitchen
+accepts, the button disappears and the server refuses.
 
-Open an **Incognito** window.
+### A7. Your account
 
-1. Go to **http://localhost:5173/staff/login** (or click **Restaurant sign in** in the footer).
-   **See:** a dark "Back of house." page.
-2. Enter `mamarose.vendor@chopdrop.test` → **Email me a code** → **Fill it in** → **Sign in**.
-   **See:** the **Orders** board for Mama Rose Kitchen with four columns:
-   **New · Cooking · Ready · Handed over**, each with a count.
-   *(The test database already contains older demo orders; your new one is at the bottom of
-   **New**, "placed 2 min ago".)*
-3. Find the order you placed in Part 3 (match the order number). The ticket shows the dishes,
-   the customer's first name and phone (tap-to-call), any note, and the cash total.
-4. Click **Accept**. **See:** the ticket glides into **Cooking**.
-   *Switch to the customer tab:* the order page updates by itself within about 20 seconds; the progress
-   line now shows **Kitchen confirmed** without you reloading.
-5. Back in the vendor window, click **Start cooking** → **Food is ready** (it moves to **Ready**)
-   → **Collected, cash received** (moves to **Handed over**) → **Close order**.
-   It drops into **Finished in the last 24 hours** at the bottom.
-6. Customer tab: all steps are complete (it updates by itself).
+1. Click **My account**. **See:** "Hello, …", tabs **Overview · Orders · Profile · Addresses**.
+2. **Orders:** split into **On the go** and **Earlier**; click a row to open its tracker.
+3. **Profile:** **Save details** stays disabled until you change something. Change your phone
+   and save.
+4. **Addresses:** add a second address, make it the default (it becomes the dark card), then
+   remove one (**Remove** asks to confirm).
+5. Sign out (door icon), then sign in again on **Sign in** with the same email.
+   **See:** a code, then back in your account. Signing in with an email that has no account is
+   refused; it never creates one.
 
-### Vendor rejects an order
+---
 
-7. As the customer, place another order at Mama Rose Kitchen.
-8. As the vendor, wait up to 15 seconds without touching anything.
-   **See:** a toast "New order CD-…" and the new ticket has an orange outline.
-9. Click **Reject**. Type a reason (at least 3 characters), e.g. *Out of plantain tonight*
-   → **Reject order**.
-10. Customer tab: refresh. **See:** "The restaurant couldn't take this order. Nothing to pay."
-    with the vendor's reason underneath.
+## Part B: Kitchen (vendor)
 
-### Vendor menu and open/closed switch
+### B1. Sign in
 
-11. Click **Menu** in the dark bar. **See:** today's dishes grouped by category, each with a switch.
-12. Switch one dish **off**. It greys out and is struck through.
-    In the customer window, open Mama Rose Kitchen: that dish can no longer be added.
-    Switch it back **on**.
-13. In the dark bar, click the **Open** switch to close the kitchen. Toast: "You're closed…".
-    Customer window: the restaurant shows "This kitchen is closed…". Switch it back to **Open**.
+1. In Window 2 open **http://localhost:5173/staff/login** (or **Restaurant sign in** in the
+   footer). **See:** the dark "Back of house." page.
+2. Enter `mamarose.vendor@chopdrop.test`, press **Email me a code**, then **Fill it in**, then
+   **Sign in**.
+   **See:** the **Orders** board with tabs **New · Preparing · Ready · Out · Done** and a count
+   on each. (The demo data already holds older orders.)
 
-**Security checks (optional):**
+### B2. Run an order from start to finish
 
-- Sign in as `soya.vendor@chopdrop.test` instead. Mama Rose's orders do not appear on Soya
-  Palace's board; each kitchen only sees its own orders.
-- While signed in as a vendor, go to **http://localhost:5173/admin/vendors**. You are sent
-  away, because vendors can't open the admin pages.
+1. In **New**, find the delivery order from A5 (match the order number). Open it.
+   **See:** the dishes, the customer's first name and phone, the address and the total.
+2. Press **Accept order**. **See:** it moves to **Preparing**.
+   *Window 1:* within about 20 seconds the customer's page shows the kitchen has confirmed,
+   without reloading.
+3. Press **Start preparing**, then **Mark as ready**, then **Hand to rider**, then
+   **Delivered, cash received**, then **Close order**.
+   **See:** the order moves through **Ready**, **Out** and finally **Done**. Each press shows a
+   toast with the order number.
+4. *Window 1:* every step on the progress line is complete.
 
-## Part 6: New restaurant applies, admin approves
+### B3. Reject an order
 
-**As the applicant** (customer window, signed out, or a new Incognito window):
+1. *Window 1:* as the customer, place another order at Mama Rose Kitchen.
+2. *Window 2:* wait up to 15 seconds without touching anything.
+   **See:** a toast "New order CD-…" and a dot on the new order.
+3. Open it, press **Reject**, type a reason such as *Out of plantain tonight*, then
+   **Reject order**. (**Reject order** stays disabled until the reason has 3 characters.)
+4. *Window 1:* refresh. **See:** the kitchen couldn't take the order, nothing to pay, and the
+   reason underneath.
 
-1. Click **Sell on Cophinus**. Fill in the form with a made-up business, e.g. *Mboa Grill House*,
-   your own test email, a phone like `+237677123456`, city and area.
-2. Submit, then enter the email code (Dev code box) to **verify the email**.
+### B4. Build the menu
 
-**As the admin** (Incognito window):
+1. Click **Menu** in the dark bar. **See:** "Your menu", dishes grouped in sections, each with
+   an on/off switch.
+2. **New section** → type *Specials* → **Add section**. Use the arrows to move it up and down,
+   and the pencil to rename it.
+3. **Add a dish to Specials:** name *Poulet DG*, price `4500`, a description, then
+   **Add to menu**.
+4. Price rule: try price `20`. **See:** refused (minimum 50 XAF).
+5. Click the dish, change the price to `5000`, **Save changes**.
+6. *Window 1:* open Mama Rose Kitchen. **See:** *Poulet DG* at 5,000 XAF straight away. (The
+   menu is cached for speed, but any kitchen change clears the cache at once.)
+7. Try to remove the *Specials* section while it has a dish. **See:** the bin is greyed out.
 
-3. Sign out of the vendor account (door icon, top right), then sign in at `/staff/login` with
-   `superadmin@chopdrop.test`. You land on **New partners**.
-4. Under **Waiting** you see your application with the business name, contact, email, phone,
-   area and note.
-   *(If an application's email was never verified, it says so and **Approve** is disabled.)*
-5. Click **Approve**. Toast: "… approved. They can sign in now."
-   **See:** the business appears under **Restaurants waiting to go live** with "0 dishes".
-   The **Approved** tab now lists it.
-6. Sign out. Sign in at `/staff/login` with **the applicant's email**.
-   **See:** the new kitchen's empty board and the message "Cophinus is reviewing your
-   restaurant…". Try the **Closed** switch: it refuses with "Your restaurant is still being
-   reviewed…".
-7. Sign back in as the super admin and click **Approve restaurant** for it.
-8. Sign in as the new vendor again: the switch now opens the kitchen.
+### B5. Dish photos
 
-**Reject path:** submit a second application, then as admin click **Reject**, type a reason,
-and **Reject application**. It moves to the **Rejected** tab with the reason shown.
+1. Click *Poulet DG*. At the bottom of the drawer click **Add photo** and choose a JPEG, PNG or
+   WebP from your computer.
+   **See:** a preview and "New photo. It is saved when you press Save."
+2. Press **Save changes**. **See:** the photo in your dish list.
+3. *Window 1:* refresh Mama Rose Kitchen. **See:** the new photo.
+4. Wrong files: try a PDF, or a photo over 5 MB. **See:** a clear message; nothing is saved.
+5. Open the dish, **Remove photo**, **Save changes**. **See:** the placeholder image returns.
+6. Clean up: open the dish, **Remove dish**, **Yes, remove**, then remove the empty *Specials*
+   section.
 
-> **Known gap:** there is no screen yet for a vendor to add dishes. A newly approved kitchen
-> has an empty menu, so it can be opened but has nothing to sell. Menu editing is the next
-> piece of work.
+### B6. Switch a dish off, close the kitchen
 
-## Part 7: Phone size
+1. Switch any dish **off**. **See:** it greys out.
+   *Window 1:* refresh the restaurant. That dish can no longer be added. Switch it back **on**.
+2. Click the **Open** switch in the dark bar. **See:** "You're closed. Customers can't order
+   for now."
+   *Window 1:* the restaurant shows it is closed and you cannot order.
+3. Switch back to **Open**.
 
-In Chrome press **F12** → click the phone/tablet icon → choose a phone (e.g. iPhone 12).
-Repeat Part 1, the dish page and the basket from Part 3, and the vendor board from Part 5.
-Everything should fit without sideways scrolling; vendor columns stack one under another.
+### B7. A kitchen only sees its own orders
+
+1. Sign out and sign in as `soya.vendor@chopdrop.test`.
+   **See:** Soya Palace's board. None of Mama Rose's orders or dishes are there.
+2. Go to **http://localhost:5173/admin/dashboard**. **See:** you are sent away; kitchens can't
+   open admin pages.
+
+---
+
+## Part C: A new kitchen joins (applicant, admin and kitchen together)
+
+1. *Window 2:* sign out. Open **Sell on Cophinus** in the top menu.
+2. Fill in the form for a made-up kitchen, e.g. *Mboa Grill House*, with an email you make up
+   (for example `mboa@example.com`), phone `+237677123456`, a city and a neighbourhood. Submit.
+3. Enter the email code (**Fill it in**). **See:** "Application received".
+4. *Window 3:* sign in at **/staff/login** as `superadmin@chopdrop.test`. **See:** you land on
+   **Today**, and **Partners** in the top bar has an orange count.
+5. Click **Partners**. Under **Waiting**, find *Mboa Grill House*. Press **Approve**.
+   **See:** a message that it is approved; in development it adds that the email is in the
+   backend log. *Terminal 1:* a log line for `VENDOR_APPROVED`.
+   **See:** *Mboa Grill House* appears under **Kitchens ready to go live** with 0 dishes.
+6. *Window 2:* sign in at **/staff/login** with `mboa@example.com`.
+   **See:** an empty kitchen and a message that Cophinus is reviewing it. The **Open** switch
+   refuses: the kitchen isn't live yet.
+7. Click **Menu**. **See:** "Start your menu" with suggested section names. Create *Grills*, add
+   two dishes with prices, and add a photo to one.
+8. *Window 3:* refresh **Partners**. **See:** *Mboa Grill House* with 2 dishes. Press
+   **Approve restaurant**. *Terminal 1:* a log line for `VENDOR_RESTAURANT_LIVE`.
+9. *Window 2:* switch to **Open**. **See:** "You're open."
+10. *Window 1:* find *Mboa Grill House* under Restaurants in its city, order a dish, and see it
+    appear on the new kitchen's board in Window 2.
+
+**Rejection:** submit a second application, verify the email, then as admin press **Reject**,
+type a reason and **Reject application**. **See:** it moves to the **Rejected** tab with the
+reason. *Terminal 1:* a log line for `VENDOR_REJECTED`.
+
+---
+
+## Part D: Admin
+
+Everything here is in Window 3, signed in as `superadmin@chopdrop.test`.
+
+### D1. Today (the day dial)
+
+1. Click **Today**. **See:** today's date, and a large ring with four woven bands. Each bead is
+   one order placed today: its position is the time it was placed (midnight at the top, noon
+   at the bottom) and its band is its stage (inner: rejected or cancelled; then waiting; in the
+   kitchen; outer: done). Bigger beads are bigger orders. A yellow hand shows the time now.
+2. Point at a bead. **See:** the centre swaps from the day's totals to that order: stage,
+   amount, kitchen, order number and time.
+3. Click a bead. **See:** the **Orders** room opens with that order's ticket.
+4. Back on **Today**, the right side shows **Needs you** (late orders, kitchens waiting to join
+   or go live), **Two weeks** (orders per day, today in yellow) and **Busiest kitchens**.
+   Click a **Needs you** item: it opens the right room.
+
+### D2. Orders
+
+1. Click **Orders**. **See:** every order, newest first, grouped by day.
+2. Type an order number from Part A into **Find** and press Enter. **See:** only that order.
+3. Click it. **See:** a paper ticket with torn edges: the dishes, food total, delivery fee,
+   total, payment, the customer (their email links to Customers), the address, and every step
+   with its time and who did it.
+4. Try **Stage** = *Rejected*, then a **From** and **To** date. **Clear filters** resets them.
+5. Press **/** on the keyboard anywhere. **See:** the cursor jumps to the finder in the top bar.
+   Type part of a kitchen name and press Enter.
+6. Scroll to the bottom and press **Show older orders** (when there are more).
+
+### D3. Customers: suspend and reactivate
+
+1. Click **Customers**. Search for the email you created in A4.
+2. Click the customer. **See:** their orders count, total spent, joined date and last order.
+3. Make sure the customer is still signed in on Window 1. Press **Suspend account**, type a
+   reason such as *Testing suspension*, then **Suspend and sign out**.
+   **See:** "… is suspended and signed out everywhere." and a red "Suspended" label.
+4. *Window 1:* click anything that loads data (for example **My account**). **See:** an
+   "Account is not active" message: the server refuses every request at once. Reload the page.
+   **See:** the customer is signed out (all their sessions were ended). Trying to sign in again
+   is refused.
+5. *Window 3:* press **Reactivate account**. *Window 1:* sign in again; it works.
+6. Click **See their record**. **See:** the Record room showing only this account's history.
+
+### D4. Record (who changed what)
+
+1. Click **Record**. **See:** entries written as sentences on one thread, newest first, grouped
+   by day, for example "superadmin suspended a customer account: "Testing suspension"" and
+   "mamarose.vendor changed a dish price from 4,500 XAF to 5,000 XAF".
+2. Use **What happened** to show only one kind of entry (for example *Suspended an account*),
+   **Who did it** (type `mamarose`), and the dates.
+3. On an order entry, click **open the order**. **See:** its ticket in Orders.
+
+### D5. Partners
+
+Already covered in Part C: approve, reject and put kitchens live. Check that the **Partners**
+count in the top bar goes down after each decision.
+
+### D6. Admin safety checks
+
+1. Try to suspend your own admin account: there is no way to reach it from the screens, and
+   the server refuses it anyway (covered by an automated test).
+2. Sign out of the admin, sign in as a customer in Window 3, then go to
+   **http://localhost:5173/admin/orders**. **See:** you are sent away.
+
+---
+
+## Part E: Protection and speed checks
+
+1. **Too many code requests:** on the customer **Sign in** page, type an email that has no
+   account, for example `limit-test@example.com`, and press **Email me a code** 9 times. **See:**
+   the first 8 say there is no account with that email; the 9th says "Too many attempts for this
+   email. Wait 15 minutes, then try again." A different email still works straight away.
+2. **Fast menus:** in Chrome press **F12**, open the **Network** tab, open a restaurant page
+   twice. Click the `mama-rose-kitchen` request. **See:** `X-Cache: MISS` the first time and
+   `X-Cache: HIT` the second. After any kitchen change (B4) the next one is `MISS` again.
+3. **Health:** open http://localhost:4000/api/v1/readiness. **See:** `"status":"ready"`.
+
+## Part F: Phone size
+
+In Chrome press **F12**, click the phone icon, and choose a phone (for example iPhone 12). Repeat:
+the homepage, a restaurant and a dish (A2), the basket and checkout (A3 to A5), the kitchen board
+and menu (B1, B4), and the admin **Today** room (D1).
+**See:** nothing runs off the side of the screen; the admin room tabs scroll sideways.
 
 ---
 
@@ -235,18 +345,36 @@ cd "C:\Users\George T. Barclay\OneDrive\Desktop\ChopDrop\ChopDrop-Frontend"
 npm run typecheck; npm run lint; npm run build
 ```
 
-The backend suite has 68 tests, including 14 for staff sign-in, vendor operations and
-admin review, and 5 for customer cancellation.
+The backend suite has 102 tests: sign-in and codes, orders and cancellation, kitchen
+operations, the menu editor, dish photos, partner emails, admin oversight, rate limits and the
+cache.
+
+## Results sheet
+
+Copy this table into an email or a document and fill it in as you go.
+
+| Part | Pass / Fail | Notes (step number and what happened) |
+|---|---|---|
+| 0 Start | | |
+| A Customer | | |
+| B Kitchen | | |
+| C New kitchen | | |
+| D Admin | | |
+| E Protection and speed | | |
+| F Phone size | | |
 
 ## What each rule protects (for reviewers)
 
-| Rule | Where it is enforced | Test |
+| Rule | Where it is enforced | Test file |
 |---|---|---|
-| Customers cancel only while `PLACED` | `order-transition.service.ts` + state machine | `customer-order-cancel.test.ts` |
-| A kitchen only touches its own orders and dishes (others get 404) | Scope taken from the signed-in vendor | `staff-operations.test.ts` |
-| Steps can't be skipped or done twice (409) | State machine under a row lock | `staff-operations.test.ts` |
-| Rejecting needs a reason | Request validation + service | `staff-operations.test.ts` |
-| Cash is marked collected on hand-over, not collected on cancel/reject | Same transaction as the status change | both test files |
-| Staff sign-in never reveals whether an email is a staff account | Identical responses, generic errors | `staff-operations.test.ts` |
-| Admin approval needs a verified applicant email and runs once | Row lock + checks in one transaction | `staff-operations.test.ts` |
-| A new restaurant can't go public until an admin approves it | Vendor open switch checks platform status | `staff-operations.test.ts` |
+| Customers cancel only while the order waits for the kitchen | Order state machine | `customer-order-cancel.test.ts` |
+| A kitchen only touches its own orders, dishes and photos (others get "not found") | Restaurant taken from the signed-in vendor | `staff-operations.test.ts`, `vendor-menu.test.ts`, `vendor-dish-photo.test.ts` |
+| Steps can't be skipped or done twice | State machine under a row lock | `staff-operations.test.ts` |
+| Prices are recalculated by the server, never taken from the browser | Order service | `customer-orders.test.ts` |
+| Photos are checked by their contents and re-encoded, removing hidden data | Image processing | `vendor-dish-photo.test.ts` |
+| Admin approval needs a verified applicant email and runs once | Row lock and checks in one transaction | `staff-operations.test.ts` |
+| A new kitchen can't go public until an admin approves it | Open switch checks the kitchen's status | `staff-operations.test.ts` |
+| Suspension signs the person out everywhere and closes a suspended kitchen | Session revocation and status check on every request | `admin-oversight.test.ts` |
+| Only admins reach admin pages and data | Role check on every admin route | `admin-oversight.test.ts` |
+| Code requests are limited per email | Rate limiter shared in Redis | `scale.test.ts` |
+| Customers see kitchen changes at once despite caching | Cache cleared on every change | `scale.test.ts` |
